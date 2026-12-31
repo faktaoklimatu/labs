@@ -3,15 +3,15 @@
 // A trend over fewer years says more about single warm or cold years than about the climate.
 const TREND_MIN_YEARS = 30;
 
-// Look: colours and widths of the 2023 Illustrator original (px at A4 width, 842).
+// Look: colours and widths of the 2025 Illustrator original (px at A4 width, 842).
 const CFG = {
-  colors:  { yearly: '#000080', average: '#ff4446', trend: '#28afb0', rise: '#5f6875', text: '#3a3a45', muted: '#53616e', grid: '#bdc3cd', riseArea: '#f4f4f4' },
-  yearly:  { lineWidth: 1.1, lineOpacity: 0.35, dotRadius: 2.8 },
+  colors:  { yearly: '#2d2da0', average: '#ff4571', trend: '#60c3c3', rise: '#5f6875', text: '#333333', muted: '#666666', axis: '#657180', grid: '#bdc3cd', riseArea: '#f6f5f6' },
+  yearly:  { lineWidth: 1.1, lineOpacity: 0.37, dotRadius: 2.8 },
   average: { lineWidth: 4.5 },
-  trend:   { lineWidth: 10, opacity: 0.42 },
-  rise:    { lineWidth: 2.25, bracketDepth: 12 },
+  trend:   { lineWidth: 10, opacity: 0.66 },
+  rise:    { lineWidth: 2, bracketDepth: 11 },
   grid:    { lineWidth: 0.6, dash: 4 },
-  arrow:   { lineWidth: 1, headSize: 6 },
+  arrow:   { lineWidth: 0.6, headSize: 6 },
 };
 // What can be picked in the chart, with its colours and the names of its values.
 const PARTS = {
@@ -19,21 +19,23 @@ const PARTS = {
   average: { label: 'Klouzavý průměr', colors: ['average'], fields: { lineWidth: 'tloušťka čáry' } },
   trend:   { label: 'Trend', colors: ['trend'], fields: { lineWidth: 'tloušťka čáry', opacity: 'krytí' } },
   rise:    { label: 'Oteplení', colors: ['rise', 'riseArea'], fields: { lineWidth: 'tloušťka závorky', bracketDepth: 'hloubka závorky' } },
-  grid:    { label: 'Osy a mřížka', colors: ['grid', 'muted'], fields: { lineWidth: 'tloušťka linky', dash: 'délka čárky' } },
+  grid:    { label: 'Osy a mřížka', colors: ['grid', 'axis'], fields: { lineWidth: 'tloušťka linky', dash: 'délka čárky' } },
   arrow:   { label: 'Šipka', colors: ['yearly'], fields: { lineWidth: 'tloušťka čáry', headSize: 'velikost hrotu' } },
 };
 // Spaces inside the chart, px; `own` in every format that has none of its own.
 const SPACES = {
   top:     { label: 'nad grafem', own: 8 },
-  axis:    { label: 'popisky od os', own: 12 },
-  sides:   { label: 'čáry od krajů', own: 10 },
-  bracket: { label: 'závorka od grafu', own: 14 },
-  note:    { label: 'poznámky od závorky', own: 12 },
-  notes:   { label: 'místo vpravo', own: 158, social: 118 },
+  ticks:   { label: 'čárky pod mřížkou', own: 0, a4: 11 },
+  axis:    { label: 'popisky pod osou X', own: 12, a4: 8 },
+  left:    { label: 'popisky od osy Y', own: 12, a4: 5 },
+  sides:   { label: 'čáry od krajů', own: 10, a4: 9 },
+  bracket: { label: 'závorka od grafu', own: 14, a4: 19 },
+  note:    { label: 'poznámky od závorky', own: 12, a4: 13 },
+  notes:   { label: 'místo vpravo', own: 158, a4: 152, social: 118 },
 };
 const COLOR_NAMES = {
   yearly: 'Jednotlivé roky', average: 'Klouzavý průměr', trend: 'Trend', rise: 'Oteplení', text: 'Nadpis', muted: 'Vedlejší text',
-  grid: 'Mřížka', riseArea: 'Plocha oteplení',
+  axis: 'Popisky os', grid: 'Mřížka', riseArea: 'Plocha oteplení',
 };
 
 // `uzemi` in the CSV; `kde` for texts.
@@ -112,24 +114,26 @@ const smoothedOf = v => v.data.filter(d => v.average.get(d.year) !== null);
 const legend = v => [
   { id: 'roky', label: 'Průměrná teplota v jednotlivých letech', color: CFG.colors.yearly, mark: 'dot', part: 'yearly' },
   smoothedOf(v).length && { id: 'prumer', label: 'Klouzavý průměr přes 5 let', color: CFG.colors.average, mark: 'line', part: 'average' },
-  v.trend && { id: 'trend', label: `Trend za období ${v.trend.from}–${v.trend.to}`, color: CFG.colors.trend, mark: 'band', part: 'trend' },
+  v.trend && { id: 'trend', label: `Trend za období ${v.trend.from}–${v.trend.to}`, color: CFG.colors.trend, mark: 'box', part: 'trend' },
   v.last.estimate && { id: 'odhad', label: `Odhad pro rok ${v.last.year}`, color: CFG.colors.yearly, mark: 'ring', part: 'yearly' },
 ].filter(Boolean);
 
 function draw(plot, v, { width, height, theme: base, space, notes, narrow, size, sizes, annotate }) {
-  const theme = { ...base, axis: { ...base.axis, tickPadding: space.axis } };
+  const theme = { ...base, axis: { ...base.axis, tickPadding: space.left } };
   const dv = window.dataviz, { data, average, trend, last } = v, { colors } = CFG;
   const smoothed = smoothedOf(v);
 
   const values = [...data.map(d => d.value), ...(trend ? [trend.at(trend.from), trend.at(trend.to)] : [])];
   const y = d3.scaleLinear([Math.floor(d3.min(values)), d3.max(values) + 0.15], [0, 1]);
-  const margin = { top: space.top, bottom: Math.round(theme.axis.tickSize + theme.axis.tickPadding + size('axis-x', sizes.axis)), right: notes ? space.notes : 8 };
+  const margin = { top: space.top, bottom: Math.round(space.ticks + theme.axis.tickSize + space.axis + size('axis-x', sizes.axis)), right: notes ? space.notes : 8 };
   const { g, W, H, m, xAxis } = dv.plot(plot, {
     width, height: height - margin.top - margin.bottom, y, margin,
     yAxis: { tickValues: d3.range(y.domain()[0], Math.floor(y.domain()[1]) + 1), tickFormat: d => `${d} °C` },
   }, theme);
   const x = d3.scaleLinear([data[0].year, last.year], [space.sides, W - space.sides]);
   xAxis(x, { tickValues: dv.axis.years(x, W, narrow ? 48 : 60), tickFormat: String });
+  d3.select(plot).selectAll('.dv-axis--x .tick line').attr('y1', space.ticks).attr('y2', space.ticks + theme.axis.tickSize);
+  d3.select(plot).selectAll('.dv-axis--x .tick text').attr('y', space.ticks + theme.axis.tickSize + space.axis);
   d3.select(plot).selectAll('.dv-axis').attr('data-part', 'grid');
   d3.select(plot).selectAll('.dv-axis--y .tick line')
     .attr('stroke', colors.grid).attr('stroke-width', CFG.grid.lineWidth).attr('stroke-dasharray', CFG.grid.dash);
@@ -160,9 +164,11 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
     .attr('fill', d => d.estimate ? theme.color.ui.background : colors.yearly)
     .attr('stroke', colors.yearly).attr('stroke-width', d => d.estimate ? 1.5 : 0);
 
-  const under = m.top + H + theme.axis.tickSize, right = m.left + W, beside = { y: m.top, h: H, axis: 'x' };
+  const under = m.top + H + space.ticks + theme.axis.tickSize, right = m.left + W, beside = { y: m.top, h: H, axis: 'x' };
   const areas = [
     { path: 'inner.top', x: m.left, y: 0, w: W, h: m.top, axis: 'y', sign: 1 },
+    { path: 'inner.ticks', x: m.left, y: m.top + H, w: W, h: space.ticks, axis: 'y', sign: -1 },
+    { ...beside, path: 'inner.left', x: m.left - space.left, w: space.left, sign: 1 },
     { path: 'inner.axis', x: m.left, y: under, w: W, h: space.axis, axis: 'y', sign: -1 },
     { ...beside, path: 'inner.sides', x: m.left, w: space.sides, sign: 1 },
     { ...beside, path: 'inner.sides', x: right - space.sides, w: space.sides, sign: -1 },
@@ -174,14 +180,16 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
     { ...beside, path: 'inner.notes', x: right + space.bracket + space.note, w: Math.max(0, space.notes - space.bracket - space.note), sign: -1 },
   );
   const px = (left, top) => ({ x: `${left}px`, y: `${top}px` });
-  const left = edge + space.note, list = [], number = size('note-zmena', 28), small = size('note-zmena-popis', sizes.note ?? 13);
+  const left = edge + space.note, list = [], number = size('note-zmena', sizes.number ?? 28), small = size('note-zmena-popis', sizes.note ?? 13);
   let lastY = y(last.value);
   if (trend) {
     const top = y(trend.at(trend.to)), middle = (top + y(trend.at(trend.from))) / 2;
+    const lines = ['za období', `${trend.from}–${trend.to}`, `(**${signed(trend.slope * 10, 2)} °C**`, 'za dekádu)'];
+    // The number and the lines under it, centred on the bracket; from here on their baselines.
+    const step = 0.36 * number + 0.95 * small, first = middle + (0.73 * number - step - (lines.length - 1) * 1.2 * small) / 2;
     list.push(
-      { id: 'zmena', part: 'rise', lines: [`**${signed(trend.change)} °C**`], at: px(left, middle - number * 0.45), fontSize: number, color: colors.rise },
-      { id: 'zmena-popis', part: 'rise', lines: ['za období', `${trend.from}–${trend.to}`, `(**${signed(trend.slope * 10, 2)} °C**`, 'za dekádu)'],
-        at: px(left, middle + number * 0.2 + small * 0.75), fontSize: small, color: colors.rise },
+      { id: 'zmena', part: 'rise', lines: [`**${signed(trend.change)} °C**`], at: px(left, first), fontSize: number, color: colors.rise },
+      { id: 'zmena-popis', part: 'rise', lines, at: px(left, first + step), fontSize: small, color: colors.rise },
     );
     lastY = Math.max(10, Math.min(top, y(last.value)) - 44);
   }
@@ -211,6 +219,6 @@ export default {
     { show: ['rise'], notes: ['zmena', 'zmena-popis'], length: 0.8 },
     { notes: ['posledni-rok'], length: 0.8 },
   ],
-  styles: [],
+  styles: [{ id: 'note-posledni-rok', from: 0, to: 0, words: 3, format: 'a4', size: 9 }],
   moves: {},
 };

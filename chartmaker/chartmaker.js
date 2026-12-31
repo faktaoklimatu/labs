@@ -19,7 +19,7 @@
  *                           space: { key of spaces: px }; sizes: the format's text sizes;
  *                           size(id, px): a text's size after the user's changes; annotate(g, list, place): dataviz.annotations,
  *                           each note with an id and `at`, moved where the user put it. Marks carry data-part
- *     cfg                   look values. cfg.colors: the chart's colours by name (text: the title, muted: subtitle, legend and axes)
+ *     cfg                   look values. cfg.colors: the chart's colours by name (text: the title, muted: subtitle and legend, axis: the axes' labels, else muted)
  *     colorNames            what the colours are called
  *     parts                 { name: { label, colors, fields: { key of cfg[name]: label } } } what can be picked in the chart
  *     spaces                { key: { label, own, [format] } } spaces inside the chart, px: own, or the format's
@@ -58,8 +58,8 @@ export const FORMATS = {
     text: { title: 28, subtitle: 17, legend: 14, axis: 14, source: 12 },
     space: { padding: { top: 28, bottom: 24, left: 28, right: 28 }, gaps: { title: 18, subtitle: 20 }, chart: { legend: 24, bottom: 16, left: 0, right: 0 } } },
   a4:     { label: 'A4', hint: 'tisk', width: 842, height: 595.3, scale: 3508 / 842, logo: true, foot: 'full', narrow: false, pdf: [841.89, 595.28],
-    text: { title: 26, subtitle: 16, legend: 12, axis: 12, source: 10, licence: 7 },
-    space: { padding: { top: 33, bottom: 24, left: 37, right: 37 }, gaps: { title: 28, subtitle: 47 }, chart: { legend: 12, bottom: 50, left: 0, right: 0 } } },
+    text: { title: 26, subtitle: 18, legend: 12, axis: 12, source: 10, licence: 7, note: 12, number: 25 },
+    space: { padding: { top: 33, bottom: 24, left: 37, right: 37 }, gaps: { title: 28, subtitle: 25 }, chart: { legend: 6, bottom: 36, left: 0, right: 0 } } },
   // Text sizes, margins and gaps of the FoK Instagram template in Canva (1080 px wide, here halved).
   social: { label: '3:4', hint: 'sociální sítě', width: 540, height: 720, scale: 2, logo: true, foot: 'symbol', narrow: true, pdf: [540, 720], line: 1.11,
     text: { title: 31.5, subtitle: 18.5, legend: 12, axis: 12, source: 8, note: 14 },

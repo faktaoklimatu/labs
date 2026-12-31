@@ -114,7 +114,7 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   };
   let footHeight;
   if (format.foot === 'full') {
-    const light = { color: colors.muted, weight: 300 }, [domain, ...path] = chart.web.split('/');
+    const light = { color: '#5f6875', weight: 300 }, [domain, ...path] = chart.web.split('/');
     const web = foot('web', `více info na **${domain}**${path.map(p => `/${p}`).join('')}`, padding.left, 'start', light);
     foot('source', `zdroj dat: ${texts.source}`, W - padding.right, 'end', light);
     footHeight = foot('licence', 'LICENCE CC BY 4.0', padding.left, 'start', { color: '#818b98', weight: 300, fallback: sizes.licence, y: bottom - web.size * 1.42 }).height;
@@ -141,7 +141,7 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   if (charted) plot.selectChild('svg').attr('x', box.x).attr('y', box.y).attr('width', box.w).attr('height', box.h).attr('overflow', 'visible');
   plot.selectAll('.dv-axis--y text').attr('data-text', 'axis-y');
   plot.selectAll('.dv-axis--x text').attr('data-text', 'axis-x').attr('font-size', size('axis-x', sizes.axis));
-  plot.selectAll('.dv-axis text').attr('fill', colors.muted);
+  plot.selectAll('.dv-axis text').attr('fill', colors.axis ?? colors.muted);
   plot.selectAll('[data-dv-annotation]').each(function () {
     d3.select(this).selectAll('text').attr('data-text', `note-${this.getAttribute('data-dv-annotation')}`);
   });
