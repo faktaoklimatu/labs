@@ -20,6 +20,7 @@ export function annotate(g, list, place, moves, theme) {
     const [dx, dy] = m.text ?? [0, 0], at = dv.place(place, a.at), moved = [at[0] + dx, at[1] + dy];
     return {
       ...a, at: px(moved),
+      ...(a.start && { start: px(dv.place(place, a.start), m.text) }),
       ...(a.target && m.target && { target: px(dv.place(place, a.target), m.target) }),
       ...(a.target && m.start && { from: 'free', start: px(moved, m.start) }),
       ...(m.curve && { curve: m.curve }),

@@ -3,24 +3,27 @@
  *   "Pokročilé úpravy" the look of the chart: colours, text styles, spaces, moved notes. Kept in the browser (edits.js),
  *                      for everybody once copied into the chart's file and FORMATS
  *
- * chartmaker(root, chart, { name })   name of the app, for the bar on top
+ * chartmaker(root, chart, { name })   name of the app, for the bar on top. Its start page with all charts: gallery.js
  *   chart: {
- *     id                    also the file name
+ *     id, name              id: also the file name and the address
  *     source                folder of the data source, with zdroj.json in it
  *     csv, parse            the source's clean file and how to read a row
  *     datasets              optional: [{ id, label, … }] to choose from, the first one is the default; rows carry its id as `dataset`
  *     years(data)           [{ year, label }] to choose from
  *     defaultTo(data)       the last year shown at first
  *     view(data, from, to, dataset)  → { title, subtitle, values, alt, rows (for the CSV), … } everything that depends on the years.
- *                           title and subtitle may hold values, see values.js
+ *                           title and subtitle may hold values, see values.js. Its web, if any, wins over the chart's
+ *     web                   the page about it, for the foot of A4
  *     legend(view)          → [{ id, label, color, mark, part }], marks of dataviz.legend.mark
- *     draw(plot, view, { width, height, theme, space, notes, narrow, size, sizes, annotate }) → areas
+ *     legendAt              optional: 'corner', the top right one. The chart then starts beside the legend, not under it
+ *     draw(plot, view, { width, height, theme, space, notes, narrow, size, sizes, legend, annotate }) → areas
  *                           appends one <svg> of width × height, returns its spaces as boxes (space-editor.js, in its own px).
  *                           space: { key of spaces: px }; sizes: the format's text sizes;
+ *                           legend: { left, height } of the one in the corner, which the marks have to stay clear of;
  *                           size(id, px): a text's size after the user's changes; annotate(g, list, place): dataviz.annotations,
  *                           each note with an id and `at`, moved where the user put it. Marks carry data-part
  *     cfg                   look values. cfg.colors: the chart's colours by name (text: the title, muted: subtitle and legend, axis: the axes' labels, else muted)
- *     colorNames            what the colours are called
+ *     colorNames            what the chart's own colours are called; the names of the others are in panel.js
  *     parts                 { name: { label, colors, fields: { key of cfg[name]: label } } } what can be picked in the chart
  *     spaces                { key: { label, own, [format] } } spaces inside the chart, px: own, or the format's
  *     animation             steps in which the chart appears, see animation.js
@@ -33,9 +36,10 @@ import { animator } from './animation.js';
 import { SIZE_LIMITS, customSize } from './custom-size.js';
 import { openEdits } from './edits.js';
 import { drawInfographic } from './infographic.js';
+import { innerSpaces, load, pick } from './load.js';
 import { noteMover } from './note-mover.js';
-import { SPACES, editPanel } from './panel.js';
-import { isFull, isOpen, rememberSections } from './sections.js';
+import { SPACES, UNIVERSAL, editPanel } from './panel.js';
+import { isFull, isOpen, moreLabel, rememberSections } from './sections.js';
 import { spaceEditor } from './space-editor.js';
 import { textEditor } from './text-editor.js';
 import { addPatch, forFormat } from './text-styles.js';
@@ -44,6 +48,7 @@ import { video } from './video.js';
 
 const JSPDF = 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';
 const SVG2PDF = 'https://cdn.jsdelivr.net/npm/svg2pdf.js@2.10.0/dist/svg2pdf.umd.min.js';
+const FFLATE = 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js';
 const MIN_YEARS = 5;
 const ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];   // of the preview only, 1 = the format's own px
 const RESOLUTIONS = [1, 2, 4];   // times the format's own PNG size
@@ -71,6 +76,7 @@ FORMATS.customTall = { ...structuredClone(FORMATS.social), like: 'social' };
 const CAROUSEL = { label: 'Karusel', hint: 'sociální sítě, víc stran 3:4' };   // pages in the 3:4 format, with its edits
 const VIEWS = ['slide', 'a4', 'social', 'carousel', 'custom'];
 const ROW = { gap: 16, least: 200 };   // px between the pages of a carousel in a row, and of the narrowest page
+const HINTS = { svg: 'k dalším úpravám', pdf: 'k tisku', csv: 'data grafu' };
 const isCustom = format => format.startsWith('custom');
 
 const scripts = {};
@@ -80,11 +86,12 @@ const loadScript = src => scripts[src] ??= new Promise((resolve, reject) => {
   }));
 });
 
-const section = (title, content, more) => `<details class="cm-section${isFull(title) ? ' cm-section--full' : ''}" data-section="${title}"${isOpen(title) ? ' open' : ''}><summary>${title}</summary>${content}
-  ${more ? `<div class="cm-more">${more}</div><button type="button" class="cm-link" data-more aria-expanded="${isFull(title)}">${isFull(title) ? 'Méně' : 'Více'}</button>` : ''}</details>`;
+const section = (title, content, more) => `<details class="cm-section${isFull(title) ? ' cm-section--full' : ''}" data-section="${title}"${isOpen(title) ? ' open' : ''}><summary>${title}</summary>
+  ${more ? `<button type="button" class="cm-dots" data-more aria-expanded="${isFull(title)}" aria-label="Další možnosti: ${title}" title="${moreLabel(isFull(title))}"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></svg></button>` : ''}
+  ${content}${more ? `<div class="cm-more">${more}</div>` : ''}</details>`;
 const page = chart => `
   <header class="cm-bar ui">
-    <div class="cm-name"><a href="../">Labs</a><h1></h1></div>
+    <div class="cm-name"><a href="../">Labs</a><a href="./" data-app></a><h1></h1></div>
     <div class="cm-actions">
       <span class="cm-changed" hidden>Upraveno <button type="button" data-revert>vrátit</button></span>
       <button type="button" class="cm-switch" role="switch" aria-checked="false" data-advanced>Pokročilé úpravy</button>
@@ -105,17 +112,17 @@ const page = chart => `
     ${section('Obsah', `
       <label>Nadpis <textarea name="title" rows="2"></textarea></label>
       <label>Podnadpis <textarea name="subtitle" rows="3"></textarea></label>
+      <details class="cm-inside" data-section="Hodnoty do textu"${isOpen('Hodnoty do textu', false) ? ' open' : ''}><summary>Hodnoty do textu</summary>
+        <div class="cm-values"></div>
+        <p class="cm-hint">Kliknutím hodnotu zkopírujete, pak ji vložte do textu. Při změně období se sama přepočítá.</p></details>
       <p class="cm-hint" data-text-hint hidden></p>
       <button type="button" class="cm-link" data-reset hidden>Vrátit výchozí texty</button>
       <label class="cm-check"><input type="checkbox" name="logo"> Logo</label>
-      <label class="cm-check"><input type="checkbox" name="notes" checked> Poznámky a šipky</label>`, `
-      <h3>Hodnoty do textu</h3>
-      <div class="cm-values"></div>
-      <p class="cm-hint">Kliknutím hodnotu zkopírujete, pak ji vložte do textu. Při změně období se sama přepočítá.</p>`)}
+      <label class="cm-check"><input type="checkbox" name="notes" checked> Poznámky a šipky</label>`)}
     <div id="cm-download" class="cm-download" popover>
       <button type="button" data-download="png">PNG <small data-size></small></button>
       <div class="cm-segments" role="group" aria-label="Rozlišení PNG">${RESOLUTIONS.map(r => `<button type="button" data-resolution="${r}">${r}×</button>`).join('')}</div>
-      ${Object.entries({ svg: 'k dalším úpravám', pdf: 'k tisku', csv: 'data grafu' }).map(([type, hint]) => `<button type="button" data-download="${type}">${type.toUpperCase()} <small>${hint}</small></button>`).join('')}
+      ${Object.entries(HINTS).map(([type, hint]) => `<button type="button" data-download="${type}">${type.toUpperCase()} <small data-hint="${type}">${hint}</small></button>`).join('')}
     </div>
     <div class="cm-animation">
       <button type="button" class="cm-switch" role="switch" aria-checked="false" data-animate>Animace</button>
@@ -142,35 +149,29 @@ export async function chartmaker(root, chart, { name }) {
   root.innerHTML = page(chart);
   rememberSections(root);
   const $ = s => root.querySelector(s);
-  $('h1').textContent = name;
+  $('h1').textContent = chart.name;
+  $('[data-app]').textContent = name;
+  document.title = `${chart.name} – ${name}`;
   const form = $('form'), field = form.elements, canvas = $('.cm-canvas'), stage = $('.cm-stage'), status = $('.cm-status');
 
   let source, all, data, logo, symbol;
   try {
-    [source, all, logo, symbol] = await Promise.all([
-      d3.json(`${chart.source}/zdroj.json`), d3.csv(`${chart.source}/${chart.csv}`, chart.parse),
-      ...['logo', 'symbol'].map(name => d3.svg(new URL(`${name}.svg`, import.meta.url).href)), document.fonts.load('300 16px Roboto', 'aě'),
-      ...['Roboto', 'Inter', '"Roboto Italic"', '"Inter Italic"'].flatMap(f => [`400 16px ${f}`, `700 16px ${f}`]).map(f => document.fonts.load(f, 'aě')),
-    ]);
+    [{ source, all }, logo, symbol] = await Promise.all([load(chart), ...['logo', 'symbol'].map(name => d3.svg(new URL(`${name}.svg`, import.meta.url).href))]);
   } catch (e) {
     status.textContent = 'Data se nenačetla.';
     throw e;
   }
 
   let dataset, years;
-  function useDataset(id) {
-    dataset = chart.datasets?.find(d => d.id === id);
-    data = dataset ? all.filter(d => d.dataset === id) : all;
-    years = chart.years(data);
-  }
-  useDataset(chart.datasets?.[0].id);
+  const useDataset = id => { ({ dataset, data, years } = pick(chart, all, id)); };
+  useDataset();
   const state = { format: 'slide', carousel: false, page: 0, row: false, from: years[0].year, to: chart.defaultTo(data), title: null, subtitle: null, notes: true, logo: {}, resolution: 1, animated: false, size: [1080, 1080], duration: 8, hold: 3 };
   const showsLogo = () => state.logo[state.format] ?? FORMATS[state.format].logo;
   const view = () => chart.view(data, state.from, state.to, dataset);
   const viewNow = () => (isCustom(state.format) ? 'custom' : state.carousel ? 'carousel' : state.format);
   const colorOf = c => chart.cfg.colors[c] ?? c;
 
-  for (const [key, f] of Object.entries(FORMATS)) f.space.inner = Object.fromEntries(Object.entries(chart.spaces).map(([k, s]) => [k, s[f.like ?? key] ?? s.own]));
+  for (const [key, f] of Object.entries(FORMATS)) f.space.inner = innerSpaces(chart, f.like ?? key);
   const edits = openEdits(chart, Object.fromEntries(Object.entries(FORMATS).map(([k, f]) => [k, f.space])), localStorage);
   const text = (k, v) => fill(state[k] ?? v[k], v.values);
 
@@ -324,7 +325,9 @@ export async function chartmaker(root, chart, { name }) {
     const v = view(), option = y => new Option(y.label, y.year);
     if (tooLarge(state.resolution)) state.resolution = 1;
     const f = FORMATS[state.format], px = side => Math.floor(side * f.scale * state.resolution);
-    $('[data-size]').textContent = `${px(f.width)} × ${px(f.height)} px`;
+    $('[data-size]').textContent = `${px(f.width)} × ${px(f.height)} px${state.carousel ? ', ZIP' : ''}`;
+    $('[data-hint="svg"]').textContent = state.carousel ? `${HINTS.svg}, ZIP` : HINTS.svg;
+    $('[data-hint="pdf"]').textContent = state.carousel ? `všechny strany (${chart.carousel.length})` : HINTS.pdf;
     root.querySelectorAll('[data-resolution]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.resolution === state.resolution));
     root.querySelectorAll('[data-resolution]').forEach(b => { b.disabled = tooLarge(+b.dataset.resolution); });
     root.querySelectorAll('[data-format]').forEach(b => b.setAttribute('aria-pressed', b.dataset.format === viewNow()));
@@ -442,18 +445,27 @@ export async function chartmaker(root, chart, { name }) {
   $('[data-reset]').onclick = () => { document.activeElement?.blur(); state.title = state.subtitle = null; update(); };
   form.onsubmit = e => e.preventDefault();
 
-  function save(blob, type, ...details) {
-    const href = URL.createObjectURL(blob), format = isCustom(state.format) ? state.size.join('x') : state.carousel ? 'karusel' : state.format;
+  function fileName(type, ...details) {
+    const format = isCustom(state.format) ? state.size.join('x') : state.carousel ? 'karusel' : state.format;
     const area = dataset && dataset !== chart.datasets[0] && dataset.id.toLowerCase().replace(/\W+/g, '-');
-    Object.assign(document.createElement('a'), { href, download: `${[chart.id, area, `${state.from}-${state.to}`, type !== 'csv' && format, ...details].filter(Boolean).join('-')}.${type}` }).click();
+    return `${[chart.id, area, `${state.from}-${state.to}`, type !== 'csv' && format, ...details].filter(Boolean).join('-')}.${type}`;
+  }
+  function save(blob, name) {
+    const href = URL.createObjectURL(blob);
+    Object.assign(document.createElement('a'), { href, download: name }).click();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
+  }
+  async function zip(blobs, names) {
+    const [{ zipSync }, ...files] = await Promise.all([import(FFLATE), ...blobs.map(b => b.arrayBuffer())]);
+    return new Blob([zipSync(Object.fromEntries(files.map((file, i) => [names[i], new Uint8Array(file)])))], { type: 'application/zip' });
   }
   root.querySelectorAll('[data-download]').forEach(b => b.onclick = async () => {
     const type = b.dataset.download;
     b.disabled = true;
     try {
-      const made = await files[type]();
-      made.forEach((blob, i) => save(blob, type, made.length > 1 && `strana-${i + 1}`, type === 'png' && state.resolution > 1 && `${state.resolution}x`));
+      const made = await files[type](), times = type === 'png' && state.resolution > 1 && `${state.resolution}x`;
+      if (made.length === 1) save(made[0], fileName(type, times));
+      else save(await zip(made, made.map((_, i) => fileName(type, `strana-${i + 1}`, times))), fileName('zip', type, times));
       $('.cm-download').hidePopover();
     } catch (e) {
       status.textContent = 'Stažení se nepovedlo.';
@@ -476,7 +488,7 @@ export async function chartmaker(root, chart, { name }) {
       save(await video(svg, chart.animation, {
         width: even(f.width), height: even(f.height), duration: state.duration, hold: state.hold, signal: making.signal,
         progress: p => { button.textContent = `Zrušit (${Math.round(p * 100)} %)`; },
-      }), 'mp4');
+      }), fileName('mp4'));
     } catch (error) {
       if (error.name !== 'AbortError') {
         status.textContent = error.message === 'no-mp4' ? 'Tento prohlížeč neumí vytvořit MP4. Zkuste Chrome nebo Edge.' : 'Video se nepodařilo vytvořit.';
@@ -516,7 +528,7 @@ export async function chartmaker(root, chart, { name }) {
   const { colors } = chart.cfg;
   const editor = textEditor(canvas, {
     selected: selection => { mover.show(selection?.id); if (advanced) panel.show(selection, state.format); },
-    colors: () => Object.entries(colors).map(([key, value]) => ({ name: key, value, label: chart.colorNames[key] ?? key })),
+    colors: () => Object.entries(colors).map(([key, value]) => ({ name: key, value, label: UNIVERSAL[key] ?? chart.colorNames[key] ?? key })),
     // A size fits one format; colour, bold and italic hold in all of them.
     change: (selection, change) => setStyles(addPatch(edits.styles, { ...selection, format: change.size ? state.format : undefined }, change)),
     reset: id => {

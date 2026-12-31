@@ -3,6 +3,7 @@
  * editPanel(root, { chart, edits, redraw, pick, areas, copy, revert }) → { show(selection, format) }
  *   selection  { id, part } from text-editor.js, or null
  *   pick(part or null), areas(on), copy(button), revert()   what its buttons do
+ * UNIVERSAL: the colours every chart has, with their names; the others are the chart's own (chart.colorNames)
  * SPACES: { group: { path: label } } of the spaces every infographic has; a chart adds its own (chart.spaces) as inner.*
  */
 import { isOpen } from './sections.js';
@@ -11,6 +12,7 @@ const TEXTS = {
   title: 'Nadpis', subtitle: 'Podnadpis', legend: 'Legenda', note: 'Poznámka', 'axis-x': 'Popisky osy X', 'axis-y': 'Popisky osy Y',
   source: 'Zdroj dat', credit: 'Autor grafiky', licence: 'Licence', web: 'Odkaz na web',
 };
+export const UNIVERSAL = { text: 'Nadpis', muted: 'Vedlejší text', axis: 'Popisky os', grid: 'Mřížka' };
 export const SPACES = {
   'Okraje': { 'padding.top': 'nahoře', 'padding.bottom': 'dole', 'padding.left': 'vlevo', 'padding.right': 'vpravo' },
   'Mezery': { 'gaps.title': 'pod nadpisem', 'gaps.subtitle': 'pod podnadpisem', 'chart.legend': 'pod legendou', 'chart.bottom': 'pod grafem' },
@@ -72,7 +74,7 @@ export function editPanel(root, { chart, edits, redraw, pick, areas, copy, rever
     return number(label, { ...setting('cfg', path), step: value < 1 ? 0.05 : value < 6 ? 0.1 : 1, ...(/opacity/i.test(path) && { max: 1 }) });
   };
 
-  function color(name, label = chart.colorNames[name] ?? name) {
+  function color(name, label = UNIVERSAL[name] ?? chart.colorNames[name] ?? name) {
     const { get, set, ...rest } = setting('cfg', `colors.${name}`);
     const picker = Object.assign(document.createElement('input'), { type: 'color' }), text = Object.assign(document.createElement('input'), { type: 'text', maxLength: 7, spellcheck: false });
     picker.setAttribute('aria-label', label);
@@ -118,12 +120,15 @@ export function editPanel(root, { chart, edits, redraw, pick, areas, copy, rever
     const spacesButton = button('Vrátit rozestupy', () => { edits.resetAll(format); redraw(); });
     spacesButton.dataset.resetSpaces = '';
     syncers.push(() => { spacesButton.disabled = !edits.changedIn(format); });
+    const names = Object.keys(chart.cfg.colors);
     const groups = { ...SPACES, 'Uvnitř grafu': Object.fromEntries(Object.entries(chart.spaces).map(([key, s]) => [`inner.${key}`, s.label])) };
     syncers.push(() => { copyButton.disabled = revertButton.disabled = !edits.any(); });
     return [
       html('p', 'cm-hint', 'Klikněte v grafu na text, čáru nebo poznámku. Upravíte jen to, co jste vybrali.'),
       section('Prvky grafu', list),
-      section('Barvy', ...Object.keys(chart.cfg.colors).map(c => color(c))),
+      section('Barvy',
+        html('h3', '', 'Tento graf'), ...names.filter(c => !UNIVERSAL[c]).map(c => color(c)),
+        html('h3', '', 'Texty, osy a mřížka'), ...names.filter(c => UNIVERSAL[c]).map(c => color(c))),
       section('Rozestupy', html('label', 'cm-check', shown, 'Upravit myší v grafu'),
         html('p', 'cm-hint', 'Táhněte barevnou plochu. S klávesou Alt změníte i protější stranu, dvojklik vrátí původní hodnotu.'),
         ...Object.entries(groups).flatMap(([title, all]) => [html('h3', '', title), html('div', title === 'Okraje' || title === 'Odsazení grafu' ? 'cm-pairs' : '', ...Object.entries(all).map(([path, label]) => space(format, path, label)))]),

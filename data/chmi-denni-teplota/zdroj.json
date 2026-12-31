@@ -1,0 +1,8 @@
+{
+  "nazev": "ČHMÚ",
+  "popis": "Denní maxima teploty vzduchu, stanice Brno-Tuřany (11723) a Praha-Ruzyně (11518)",
+  "stranka": "https://opendata.chmi.cz/meteorology/climate/historical_csv/",
+  "soubory": "https://opendata.chmi.cz/meteorology/climate/historical_csv/data/daily/temperature/",
+  "licence": "CC BY 4.0",
+  "stazeno": "2026-12-31"
+}

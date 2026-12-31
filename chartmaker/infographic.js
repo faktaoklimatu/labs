@@ -12,7 +12,7 @@ import { italicFamily, patchText, wholeSize, wordStyles, countWords } from './te
 
 const LINE = 1.25, CAP = 0.73;   // line height and cap height, in em
 const LOGO = { height: 30, rise: 6, gap: 24, symbol: 34 };   // it stands a little above the title's capitals
-const LEGEND = { gap: 6, item: 18, row: 1.7 };
+const LEGEND = { gap: 6, item: 18, row: 1.7 };   // row in em
 
 export function drawInfographic(parent, { chart, view, format, texts, styles, moves, colorOf, notes, logo, page = {} }) {
   const dv = window.dataviz;
@@ -84,22 +84,29 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   // The chart's area: the legend on top, the chart under it.
   const left = padding.left + inset.left, right = W - padding.right - inset.right, areaTop = y;
   const charted = page.chart !== false, items = charted ? chart.legend(view) : [];
+  let key = null;
   if (items.length) {
-    let x = left, row = 0;
-    items.forEach(item => {
+    const entries = items.map(item => {
       const id = `legend-${item.id}`, base = { size: size(id, sizes.legend), weight: 400, family: theme.font.body, color: colors.muted };
-      const mark = base.size, label = dv.typo(item.label);
-      const w = mark + LEGEND.gap + chunks(label, id, base).reduce((s, c, i) => s + c.width + (i ? dv.measure(' ', base.size, base.family) : 0), 0);
-      if (x > left && x + w > right) { x = left; y += row * LEGEND.row; row = 0; }
+      const label = dv.typo(item.label), text = chunks(label, id, base).reduce((s, c, i) => s + c.width + (i ? dv.measure(' ', base.size, base.family) : 0), 0);
+      return { item, id, base, label, width: base.size + LEGEND.gap + text };
+    });
+    // In the corner: one under another, the longest one up to the right edge. The chart starts beside them, at the same height.
+    const cornered = chart.legendAt === 'corner', from = cornered ? Math.max(left, right - Math.max(...entries.map(e => e.width))) : left, top = y;
+    let x = from, row = 0;
+    entries.forEach(({ item, id, base, label, width }) => {
+      const mark = base.size;
+      if (row && (cornered || x + width > right)) { x = from; y += row * LEGEND.row; row = 0; }
       row = Math.max(row, base.size);
       const entry = svg.append('g').attr('data-part', item.part ?? null);
       dv.legend.mark(entry.append('g').attr('transform', `translate(${x},${y + (CAP * base.size - mark) / 2})`), item.mark, item.color, mark);
       element(id, base, x + mark + LEGEND.gap, 'start', entry).attr('y', y + CAP * base.size).text(label);
-      x += w + LEGEND.item;
+      x += width + LEGEND.item;
     });
     y += CAP * row;
-    areas.push({ kind: 'gap', path: 'chart.legend', x: left, y, w: right - left, h: inset.legend, axis: 'y', sign: 1 });
+    areas.push({ kind: 'gap', path: 'chart.legend', x: from, y, w: right - from, h: inset.legend, axis: 'y', sign: 1 });
     y += inset.legend;
+    if (cornered) { key = { left: from - left, height: y - top }; y = top; }
   }
 
   // The foot: 'full' as in the A4 infographics (licence and web at the left, source at the right), 'short' with the source,
@@ -114,7 +121,7 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   };
   let footHeight;
   if (format.foot === 'full') {
-    const light = { color: '#5f6875', weight: 300 }, [domain, ...path] = chart.web.split('/');
+    const light = { color: '#5f6875', weight: 300 }, [domain, ...path] = (view.web ?? chart.web).split('/');
     const web = foot('web', `více info na **${domain}**${path.map(p => `/${p}`).join('')}`, padding.left, 'start', light);
     foot('source', `zdroj dat: ${texts.source}`, W - padding.right, 'end', light);
     footHeight = foot('licence', 'LICENCE CC BY 4.0', padding.left, 'start', { color: '#818b98', weight: 300, fallback: sizes.licence, y: bottom - web.size * 1.42 }).height;
@@ -135,7 +142,7 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   };
   const plot = svg.append('g');
   const inside = !charted ? [] : chart.draw(plot.node(), view, {
-    width: box.w, height: box.h, theme, space: format.space.inner, notes, size, narrow: format.narrow, sizes,
+    width: box.w, height: box.h, theme, space: format.space.inner, notes, size, narrow: format.narrow, sizes, legend: key,
     annotate: (g, list, place) => annotate(g, list, place, moves, theme),
   });
   if (charted) plot.selectChild('svg').attr('x', box.x).attr('y', box.y).attr('width', box.w).attr('height', box.h).attr('overflow', 'visible');

@@ -14,8 +14,10 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const at = (object, path) => path.split('.').reduce((o, k) => o?.[k], object);
 const filled = object => Object.fromEntries(Object.entries(object).filter(([, v]) => Object.keys(v).length));
 
-// What was tuned in the first version of the app, with dataviz's sidebar.
+// What was tuned in the first version of the app, with dataviz's sidebar. There was only this chart then.
+const FIRST_CHART = 'prumerna-rocni-teplota-cr';
 function fromSidebar(chart, storage) {
+  if (chart.id !== FIRST_CHART) return {};
   const read = key => JSON.parse(storage.getItem(key)) ?? undefined;
   const tuned = name => read(`dv-tune:${globalThis.location?.pathname}:${name}:touched`) ?? {};
   const colors = Object.fromEntries(Object.entries(tuned('Barvy')).map(([k, v]) => [`colors.${k}`, v]));

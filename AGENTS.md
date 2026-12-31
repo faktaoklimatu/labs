@@ -12,15 +12,15 @@
 
 - `chartmaker/` is shared: texts, preview, formats, downloads, advanced edits. It knows nothing about any one chart.
 - Two layers of use. Always there: what colleagues need for one download. "Pokročilé úpravy": the look of the chart. New controls go to the second layer unless most people need them.
-- Sections of the left sidebar: Zobrazení (views of the chart and their download), Data, Obsah. Each is closed, open, or open in full ("Více"): what is needed less often goes to the full one.
-- A chart is one file in its app (example: `teplotni-infografiky-cr/prumerna-rocni-teplota.js`). What it must export is described at the top of `chartmaker/chartmaker.js`.
+- Sections of the left sidebar: Zobrazení (views of the chart and their download), Data, Obsah. Each is closed, open, or open in full: + and − open and close it, the dots next to them add what is needed less often.
+- A chart is one file in its app (examples: `teplotni-infografiky-cr/prumerna-rocni-teplota.js`, `tropicke-a-ledove-dny.js`). What it must export is described at the top of `chartmaker/chartmaker.js`. Add it to `charts` in the app's `index.html`: the app's start page shows all of them (`gallery.js`), `?graf=<id>` opens one.
 - Every note in a chart has an `id` and an `at`, and is drawn with `annotate`, so it can be moved by hand.
-- A chart names its colours once, in `cfg.colors`; everything else refers to them by name.
+- A chart names its colours once, in `cfg.colors`; everything else refers to them by name. `text`, `muted`, `axis` and `grid` are in every chart (`UNIVERSAL` in `panel.js`), the others need a name in `colorNames`.
 - Marks carry `data-part`, a name from the chart's `parts`: clicking one opens its colours and `cfg` values.
 - `data-with` names the part a mark appears with in the animation.
 - `data-delay` on a line: how many px it is drawn behind the others, for averages that need the years after.
 - `animation` lists the steps in order: `draw` (lines, left to right), `show` (fade in), `notes` (by `id`), `length` relative to the other steps. Every chart needs it.
-- Optional: `carousel`, the pages of the 3:4 carousel (without it the view is greyed out), and `datasets`, to choose from in Data.
+- Optional: `legendAt: 'corner'`, a legend beside the chart's top instead of above it (`draw` gets its size and keeps the marks clear of it), `carousel`, the pages of the 3:4 carousel (without it the view is greyed out), and `datasets`, to choose from in Data.
 - Spaces inside the chart are the chart's `spaces`, never numbers in `draw`; `draw` returns them as boxes, so they can be dragged (`space-editor.js`).
 - Numbers in the default title and subtitle are values, `{narust-teploty}`, listed in `view().values`; null when the chart has none for the chosen years.
 - "Kopírovat úpravy" gives JSON with only what was changed. `cfg`, `styles`, `moves`, `title` and `subtitle` belong in the chart's file, `slide`, `a4`, `social`, `custom` and `customTall` (custom size, portrait) in the `space` of `FORMATS`, except `inner.*`: those belong in the chart's `spaces`.

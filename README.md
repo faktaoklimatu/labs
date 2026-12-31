@@ -21,12 +21,13 @@ Then open http://localhost:4200/.
 
 ```sh
 python3 data/chmi-teplota/update.py
+python3 data/chmi-denni-teplota/update.py
 node teplotni-infografiky-cr/test.mjs
 ```
 
 After a change in `chartmaker/`: `node chartmaker/test.mjs`.
 
-The script prints every value that changed. ČHMÚ adds a month by about the 10th of the next one.
+The scripts print every value that changed. ČHMÚ adds a month of areal temperatures by about the 10th of the next one, daily temperatures once a year.
 
 ## Update dataviz
 

@@ -15,8 +15,13 @@
 <main id="chartmaker"></main>
 <script type="module">
   import { chartmaker } from '../chartmaker/chartmaker.js';
-  import chart from './prumerna-rocni-teplota.js';
-  chartmaker(document.getElementById('chartmaker'), chart, { name: 'Teplotní infografiky ČR' });
+  import { gallery } from '../chartmaker/gallery.js';
+  import teplota from './prumerna-rocni-teplota.js';
+  import dny from './tropicke-a-ledove-dny.js';
+
+  const charts = [teplota, dny], name = 'Teplotní infografiky ČR', root = document.getElementById('chartmaker');
+  const chart = charts.find(c => c.id === new URLSearchParams(location.search).get('graf'));
+  if (chart) chartmaker(root, chart, { name }); else gallery(root, charts, { name });
 </script>
 </body>
 </html>

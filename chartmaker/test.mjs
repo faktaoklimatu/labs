@@ -53,9 +53,10 @@ stored.clear();
 globalThis.location ??= { pathname: '/app/' };
 stored.set(`dv-tune:${location.pathname}:Barvy:touched`, '{"trend":"#118833","zmizela":"#000000"}');
 stored.set(`dv-tune:${location.pathname}:Rozestupy A4:touched`, '{"padding.top":50}');
-stored.set('cm-styles:graf', '[{"id":"title","bold":false}]');
-again = open();
-assert.deepEqual(again.e.changes(), { chart: 'graf', cfg: { 'colors.trend': '#118833' }, a4: { 'padding.top': 50 }, styles: [{ id: 'title', bold: false }] });
+stored.set('cm-styles:prumerna-rocni-teplota-cr', '[{"id":"title","bold":false}]');
+assert.equal(open().e.any(), false);   // another chart on the same page
+again = open({ ...chart(), id: 'prumerna-rocni-teplota-cr' });
+assert.deepEqual(again.e.changes(), { chart: 'prumerna-rocni-teplota-cr', cfg: { 'colors.trend': '#118833' }, a4: { 'padding.top': 50 }, styles: [{ id: 'title', bold: false }] });
 
 // Any size gives exactly its px, room for the chart, and the layout by its shape.
 for (const [w, h] of [[1200, 630], [1080, 1080], [1080, 1920], [3000, 300], [301, 3999], [1999, 1333]]) for (const times of [1, 2, 4]) {

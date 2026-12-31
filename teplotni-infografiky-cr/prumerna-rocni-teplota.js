@@ -1,7 +1,6 @@
 /* Average annual temperature in Czechia: single years, 5-year average, linear trend. */
 
-// A trend over fewer years says more about single warm or cold years than about the climate.
-const TREND_MIN_YEARS = 30;
+import { TREND_MIN_YEARS, linearTrend, rollingAverage } from './trend.js';
 
 // Look: colours and widths of the 2025 Illustrator original (px at A4 width, 842).
 const CFG = {
@@ -34,8 +33,7 @@ const SPACES = {
   notes:   { label: 'místo vpravo', own: 158, a4: 152, social: 118 },
 };
 const COLOR_NAMES = {
-  yearly: 'Jednotlivé roky', average: 'Klouzavý průměr', trend: 'Trend', rise: 'Oteplení', text: 'Nadpis', muted: 'Vedlejší text',
-  axis: 'Popisky os', grid: 'Mřížka', riseArea: 'Plocha oteplení',
+  yearly: 'Jednotlivé roky', average: 'Klouzavý průměr', trend: 'Trend', rise: 'Oteplení', riseArea: 'Plocha oteplení',
 };
 
 // `uzemi` in the CSV; `kde` for texts.
@@ -55,27 +53,6 @@ const DATASETS = [
   { id: 'ULK', label: 'Ústecký kraj', kde: 'v Ústeckém kraji' },
   { id: 'ZLK', label: 'Zlínský kraj', kde: 've Zlínském kraji' },
 ];
-
-const mean = values => values.reduce((a, b) => a + b, 0) / values.length;
-
-// Centred 5-year average, from whole measured years only.
-export function rollingAverage(data) {
-  const measured = new Map(data.filter(d => !d.estimate).map(d => [d.year, d.value]));
-  return new Map(data.map(({ year }) => {
-    const window = [-2, -1, 0, 1, 2].map(i => measured.get(year + i));
-    return [year, window.includes(undefined) ? null : mean(window)];
-  }));
-}
-
-// Least squares through whole measured years; null under TREND_MIN_YEARS.
-export function linearTrend(data) {
-  const rows = data.filter(d => !d.estimate);
-  if (rows.length < TREND_MIN_YEARS) return null;
-  const mx = mean(rows.map(d => d.year)), my = mean(rows.map(d => d.value));
-  const slope = rows.reduce((s, d) => s + (d.year - mx) * (d.value - my), 0) / rows.reduce((s, d) => s + (d.year - mx) ** 2, 0);
-  const from = rows[0].year, to = rows[rows.length - 1].year;
-  return { from, to, slope, at: year => my + slope * (year - mx), change: slope * (to - from) };
-}
 
 const fmt = (v, decimals = 1) => window.dataviz.format.number(v, decimals);
 const signed = (v, decimals) => (v > 0 ? '+' : '') + fmt(v, decimals);
@@ -205,6 +182,7 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
 
 export default {
   id: 'prumerna-rocni-teplota-cr',
+  name: 'Průměrná roční teplota v ČR',
   source: '../data/chmi-teplota',
   csv: 'teplota.csv',
   datasets: DATASETS,
