@@ -13,7 +13,8 @@
 - `chartmaker/` is shared: form, preview, formats, downloads. It knows nothing about any one chart.
 - A chart is one file in its app (example: `teplotni-infografiky-cr/prumerna-rocni-teplota.js`). What it must export is described at the top of `chartmaker/chartmaker.js`.
 - Every note in a chart has an `id`.
-- `?dev=1` opens sliders for the chart's `cfg` and the text sizes. Paste the copied values into the code.
+- A chart names its colours once, in `cfg.colors`; everything else refers to them by name.
+- `?dev=1`: sliders for `cfg` and the spaces, texts styled by clicking them. "Kopírovat vše" gives JSON: `cfg` and `styles` belong in the chart's file, `spaces` in `FORMATS`.
 
 ## Data
 

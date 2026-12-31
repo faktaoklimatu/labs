@@ -1,6 +1,11 @@
 @font-face { font-family: "Roboto"; font-weight: 400; src: url("../dataviz/fonts/Roboto-400.ttf"); }
 @font-face { font-family: "Roboto"; font-weight: 700; src: url("../dataviz/fonts/Roboto-700.ttf"); }
 @font-face { font-family: "Inter"; font-weight: 700; src: url("../dataviz/fonts/Inter-700.ttf"); }
+@font-face { font-family: "Inter"; font-weight: 400; src: url("../dataviz/fonts/Inter-400.ttf"); }
+@font-face { font-family: "Roboto Italic"; font-weight: 400; src: url("../fonts/Roboto-Italic-400.ttf"); }
+@font-face { font-family: "Roboto Italic"; font-weight: 700; src: url("../fonts/Roboto-Italic-700.ttf"); }
+@font-face { font-family: "Inter Italic"; font-weight: 400; src: url("../fonts/Inter-Italic-400.ttf"); }
+@font-face { font-family: "Inter Italic"; font-weight: 700; src: url("../fonts/Inter-Italic-700.ttf"); }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -26,8 +31,8 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-formats small { display: block; font-size: 10px; }
 .cm-hint { margin: 0; color: #53616e; }
 .cm-preview { position: sticky; top: 0; padding: 24px; text-align: center; }
-.cm-preview img { max-width: 100%; max-height: calc(100vh - 110px); background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .12); }
-.cm-preview img:not([src]) { display: none; }
+.cm-canvas { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
+.cm-canvas > svg { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100vh - 150px); background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .12); }
 .cm-status { margin: 8px 0 0; color: #53616e; font-size: 12px; }
 .cm-dev .cm-preview { padding-right: 330px; }
 .dv-tuner__body > div:has([data-e="edit"]) { display: none; }   /* works on charts in the page, not on an image */
@@ -37,7 +42,25 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
   .cm-preview { position: static; order: -1; padding: 16px; }
 }
 
-.cm-host { position: fixed; left: -99999px; top: 0; }
-.dv-frame .dv-title { font-size: var(--cm-title); }
-.dv-frame .dv-subtitle { font-size: var(--cm-subtitle); }
-.dv-frame .dv-source { font-size: var(--cm-source); }
+/* ?dev=1: spaces shown, texts styled in place */
+.cm-devbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: center; margin-bottom: 16px; font-size: 12px; color: #53616e; }
+.cm-devbar button { font-size: 12px; padding: 5px 8px; }
+.cm-dev .cm-canvas > svg { user-select: none; max-height: calc(100vh - 230px); }
+.cm-dev .cm-canvas text[data-text] { pointer-events: all !important; cursor: pointer; }
+.dv-tuner__actions [data-a="copy"] { display: none; }   /* "Kopírovat vše" has the texts too */
+.cm-areas, .cm-selection { position: absolute; inset: 0; pointer-events: none; }
+.cm-area { position: absolute; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; font-size: 10px; line-height: 1; color: #3a3a45; }
+.cm-area--padding { background: rgba(26, 136, 255, .18); }
+.cm-area--gap { background: rgba(244, 70, 91, .22); }
+.cm-area--chart { align-items: flex-start; justify-content: flex-start; padding: 3px; outline: 1px dashed #1a88ff; outline-offset: -1px; }
+.cm-selection div { position: absolute; border-bottom: 2px solid #1a88ff; outline: 1px dashed #1a88ff; }
+.cm-toolbar { position: absolute; z-index: 10; padding: 8px; background: #fff; border: 1px solid #9ba5ad; border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, .2); text-align: left; }
+.cm-swatches, .cm-tools { display: flex; gap: 4px; align-items: center; }
+.cm-swatches { margin-bottom: 8px; }
+.cm .cm-toolbar button { height: 28px; min-width: 28px; padding: 0 6px; font-size: 12px; }
+.cm .cm-swatches button { padding: 0; border-color: rgba(0, 0, 0, .2); }
+.cm .cm-swatches button[aria-pressed="true"] { outline: 2px solid #0050ae; outline-offset: 1px; }
+.cm-toolbar [data-toggle] b, .cm-toolbar [data-toggle] i { font-family: Roboto, sans-serif; font-size: 14px; }
+.cm-toolbar input { height: 28px; border: 1px solid #9ba5ad; border-radius: 4px; background: #fff; }
+.cm-toolbar input[type="number"] { width: 58px; padding: 0 4px; text-align: center; }
+.cm-toolbar input[type="color"] { width: 32px; padding: 2px; cursor: pointer; }

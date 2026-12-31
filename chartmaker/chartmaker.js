@@ -1,5 +1,5 @@
 /* Chartmaker: one chart as an image for a slide, print or social media.
- * The form changes title, subtitle, years and notes; the preview is the file the download gives.
+ * The form changes title, subtitle, years and notes; the preview is what the download gives.
  *
  * chartmaker(root, chart)
  *   chart: {
@@ -9,25 +9,44 @@
  *     years(data)           [{ year, label }] to choose from
  *     defaultTo(data)       the last year shown at first
  *     view(data, from, to)  → { title, subtitle, alt, rows (for the CSV), … } everything that depends on the years
- *     draw(plot, view, { width, height, legendTarget, layout, variant, theme, notes })
- *     cfg                   look values, tunable with ?dev=1
+ *     legend(view)          → [{ id, label, color, mark }], marks of dataviz.legend.mark
+ *     draw(plot, view, { width, height, theme, notes, narrow, layout, size, sizes })
+ *                           appends one <svg> of width × height. sizes: the format's text sizes;
+ *                           size(id, px): a text's size after the user's changes
+ *     cfg                   look values, tunable with ?dev=1. cfg.colors: the chart's colours by name
+ *                           (text: the title, muted: subtitle, legend and axes)
+ *     colorNames            what the colours are called in the text toolbar
+ *     styles                styles of single texts, see text-styles.js
  *   }
+ * ?dev=1: sliders for cfg and the spaces, texts styled by clicking them (text-editor.js), everything copied as JSON.
  */
+import { drawInfographic } from './infographic.js';
+import { textEditor } from './text-editor.js';
+import { addPatch, forFormat } from './text-styles.js';
+
 const JSPDF = 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';
 const SVG2PDF = 'https://cdn.jsdelivr.net/npm/svg2pdf.js@2.10.0/dist/svg2pdf.umd.min.js';
 const MIN_YEARS = 5;
 const RESOLUTIONS = [1, 2, 4];   // times the format's own PNG size
-const LOGO_SIZE = 18;   // dataviz takes the logo's height from the theme's title size; the title's own is in the CSS
 
-// px of the image, scale of the PNG, text sizes, and the PDF page in pt.
+// px of the image, scale of the PNG, text sizes, spaces, and the PDF page in pt.
+// Spaces: from the edge (padding), under the title and subtitle (gaps), around the chart in what is left (chart).
 export const FORMATS = {
-  slide:  { label: '16:9', hint: 'prezentace', width: 960, height: 540, scale: 2, logo: false, pdf: [960, 540],
-    text: { title: 28, subtitle: 17, axis: 14, source: 12 } },
-  a4:     { label: 'A4', hint: 'tisk', width: 842, height: 595.3, scale: 3508 / 842, logo: false, pdf: [841.89, 595.28],
-    text: { title: 26, subtitle: 16, axis: 12, source: 10 } },
-  social: { label: '3:4', hint: 'sociální sítě', width: 540, height: 720, scale: 2, logo: true, pdf: [540, 720],
-    text: { title: 27, subtitle: 17, axis: 13, source: 12 } },
+  slide:  { label: '16:9', hint: 'prezentace', width: 960, height: 540, scale: 2, logo: false, narrow: false, pdf: [960, 540],
+    text: { title: 28, subtitle: 17, legend: 14, axis: 14, source: 12 },
+    space: { padding: { top: 28, bottom: 24, left: 28, right: 28 }, gaps: { title: 18, subtitle: 20 }, chart: { top: 24, bottom: 16, left: 0, right: 0 } } },
+  a4:     { label: 'A4', hint: 'tisk', width: 842, height: 595.3, scale: 3508 / 842, logo: false, narrow: false, pdf: [841.89, 595.28],
+    text: { title: 26, subtitle: 16, legend: 12, axis: 12, source: 10 },
+    space: { padding: { top: 32, bottom: 28, left: 32, right: 32 }, gaps: { title: 18, subtitle: 20 }, chart: { top: 28, bottom: 20, left: 0, right: 0 } } },
+  social: { label: '3:4', hint: 'sociální sítě', width: 540, height: 720, scale: 2, logo: true, narrow: true, pdf: [540, 720],
+    text: { title: 27, subtitle: 17, legend: 13, axis: 13, source: 12 },
+    space: { padding: { top: 28, bottom: 24, left: 24, right: 24 }, gaps: { title: 18, subtitle: 20 }, chart: { top: 24, bottom: 20, left: 0, right: 0 } } },
 };
+const SPACE_FIELDS = Object.fromEntries([
+  ['padding.top', 'okraj nahoře'], ['padding.bottom', 'okraj dole'], ['padding.left', 'okraj vlevo'], ['padding.right', 'okraj vpravo'],
+  ['gaps.title', 'pod nadpisem'], ['gaps.subtitle', 'pod podnadpisem'],
+  ['chart.top', 'nad grafem'], ['chart.bottom', 'pod grafem'], ['chart.left', 'vlevo od grafu'], ['chart.right', 'vpravo od grafu'],
+].map(([key, label]) => [key, { label, min: 0, max: 200, step: 1 }]));
 
 const scripts = {};
 const loadScript = src => scripts[src] ??= new Promise((resolve, reject) => {
@@ -58,20 +77,28 @@ const FORM = `
       <div class="cm-row cm-downloads">${['png', 'svg', 'pdf', 'csv'].map(f => `<button type="button" data-download="${f}">${f.toUpperCase()}</button>`).join('')}</div>
     </fieldset>
   </form>
-  <section class="cm-preview"><img alt=""><p class="ui cm-status" role="status">Načítám…</p></section>`;
+  <section class="cm-preview">
+    <div class="cm-devbar ui" hidden>
+      <span>Klikněte na text, nebo přetáhněte přes slova.</span>
+      <label class="cm-check"><input type="checkbox" data-areas> Ukázat rozestupy</label>
+      <button type="button" data-copy>Kopírovat vše</button><button type="button" data-clear>Zrušit styly textů</button>
+    </div>
+    <div class="cm-canvas"></div><p class="ui cm-status" role="status">Načítám…</p>
+  </section>`;
 
 export async function chartmaker(root, chart) {
   const dv = window.dataviz;
   root.classList.add('cm');
   root.innerHTML = FORM;
   const $ = s => root.querySelector(s);
-  const form = $('form'), field = form.elements, img = $('img'), status = $('.cm-status');
+  const dev = new URLSearchParams(location.search).has('dev'), STORE = `cm-styles:${chart.id}`;
+  const form = $('form'), field = form.elements, canvas = $('.cm-canvas'), status = $('.cm-status');
 
   let source, data;
   try {
     [source, data] = await Promise.all([
       d3.json(`${chart.source}/zdroj.json`), d3.csv(`${chart.source}/${chart.csv}`, chart.parse),
-      ...['400 16px Roboto', '700 16px Roboto', '700 16px Inter'].map(f => document.fonts.load(f, 'aě')),
+      ...['Roboto', 'Inter', '"Roboto Italic"', '"Inter Italic"'].flatMap(f => [`400 16px ${f}`, `700 16px ${f}`]).map(f => document.fonts.load(f, 'aě')),
     ]);
   } catch (e) {
     status.textContent = 'Data se nenačetla.';
@@ -80,59 +107,69 @@ export async function chartmaker(root, chart) {
 
   const years = chart.years(data);
   const state = { format: 'slide', from: years[0].year, to: chart.defaultTo(data), title: null, subtitle: null, notes: true, resolution: 1 };
-  const layout = {};
   const view = () => chart.view(data, state.from, state.to);
+  const colorOf = c => chart.cfg.colors[c] ?? c;
 
-  // Drawn as a library chart, so dataviz.export.output can stretch it to the format's height.
-  dv.chartmakerPlot = (plot, v, o) => chart.draw(plot, v, { ...o, notes: state.notes });
+  let styles = chart.styles;
+  if (dev) try { styles = JSON.parse(localStorage.getItem(STORE)) ?? styles; } catch (e) { /* the chart's own */ }
 
-  async function file(format) {
-    const f = FORMATS[state.format], v = view();
-    document.documentElement.style.setProperty('--cm-title', `${f.text.title}px`);
-    document.documentElement.style.setProperty('--cm-subtitle', `${f.text.subtitle}px`);
-    document.documentElement.style.setProperty('--cm-source', `${f.text.source}px`);
-    const host = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'cm-host' }));
-    host.style.width = `${f.width}px`;
-    const frame = dv.frame(host, {
-      title: state.title ?? v.title, subtitle: state.subtitle ?? v.subtitle, source: source.nazev, alt: v.alt,
-      chart: 'chartmakerPlot', data: v, options: { height: 400 }, layout, rows: () => v.rows,
-      download: false, outputs: false, filename: chart.id,
-      theme: { size: { ...f.text, title: LOGO_SIZE }, outputs: { [state.format]: f } },
-    });
+  // Italics are families of their own: dataviz picks an export font by family and weight only.
+  for (const f of ['Roboto', 'Inter']) dv.export.fonts[`${f.toLowerCase()} italic`] = Object.fromEntries([400, 700]
+    .map(w => [w, new URL(`../fonts/${f}-Italic-${w}.ttf`, import.meta.url).href]));
+
+  let drawn = null, editor = null;
+  function render() {
+    const v = view();
     try {
-      if (format === 'csv') return await dv.export(frame, { format, save: false });
-      return await dv.export.output(frame, state.format, { format, save: false, scale: f.scale * state.resolution });
-    } finally {
-      frame.remove();
-      host.remove();
+      drawn?.svg.remove();
+      drawn = drawInfographic(canvas, {
+        chart, view: v, format: FORMATS[state.format], notes: state.notes, colorOf, styles: forFormat(styles, state.format),
+        texts: { title: state.title ?? v.title, subtitle: state.subtitle ?? v.subtitle, source: source.nazev },
+      });
+      status.textContent = '';
+    } catch (e) {
+      status.textContent = 'Graf se nepodařilo vykreslit.';
+      throw e;
     }
+    showAreas();
+    editor?.refresh();
+  }
+
+  function showAreas() {
+    canvas.querySelector('.cm-areas')?.remove();
+    if (!$('[data-areas]').checked) return;
+    const { width, height } = FORMATS[state.format];
+    const layer = canvas.appendChild(Object.assign(document.createElement('div'), { className: 'cm-areas ui' }));
+    layer.append(...drawn.areas.map(a => {
+      const d = Object.assign(document.createElement('div'), { className: `cm-area cm-area--${a.kind}`, textContent: a.label });
+      Object.assign(d.style, { left: `${a.x / width * 100}%`, top: `${a.y / height * 100}%`, width: `${a.w / width * 100}%`, height: `${a.h / height * 100}%` });
+      return d;
+    }));
+  }
+
+  // dataviz composes files around a chart with its own spaces; here the infographic is complete, so it adds none.
+  function image(format) {
+    const f = FORMATS[state.format];
+    return dv.export(drawn.svg, {
+      format, save: false, scale: f.scale * state.resolution, parts: { credit: false },
+      spec: { svgs: [{ el: drawn.svg, x: 0, y: 0, w: f.width, h: f.height }], plotW: f.width, plotH: f.height, theme: dv.theme({ export: { padding: 0 } }) },
+    });
   }
 
   async function pdf() {
-    const [svg] = await Promise.all([file('svg').then(b => b.text()), loadScript(JSPDF).then(() => loadScript(SVG2PDF))]);
-    const [width, height] = FORMATS[state.format].pdf;
+    const [width, height] = FORMATS[state.format].pdf, title = state.title ?? view().title;
+    const [svg] = await Promise.all([image('svg').then(b => b.text()), loadScript(JSPDF).then(() => loadScript(SVG2PDF))]);
     const doc = new window.jspdf.jsPDF({ unit: 'pt', format: [width, height], orientation: width > height ? 'landscape' : 'portrait', compress: true });
-    doc.setProperties({ title: state.title ?? view().title, author: 'Fakta o klimatu' });
+    doc.setProperties({ title, author: 'Fakta o klimatu' });
     const el = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
     await window.svg2pdf.svg2pdf(el, doc, { width, height });
     return doc.output('blob');
   }
 
-  // One drawing at a time: the text sizes sit on the page, two would mix them.
-  let queue = Promise.resolve(), latest = 0, url = null;
-  const exclusive = job => (queue = queue.catch(() => {}).then(job));
-
-  function render() {
-    const mine = ++latest;
-    return exclusive(async () => {
-      if (mine !== latest) return;
-      const blob = await file('svg');
-      if (url) URL.revokeObjectURL(url);
-      img.src = url = URL.createObjectURL(blob);
-      img.alt = view().alt;
-      status.textContent = '';
-    }).catch(e => { status.textContent = 'Graf se nepodařilo vykreslit.'; console.error(e); });
-  }
+  const files = {
+    png: () => image('png'), svg: () => image('svg'), pdf,
+    csv: () => new Blob(['\ufeff' + d3.csvFormat(view().rows)], { type: 'text/csv;charset=utf-8' }),
+  };
 
   function sync() {
     const v = view(), option = y => new Option(y.label, y.year);
@@ -149,8 +186,12 @@ export async function chartmaker(root, chart) {
     $('[data-reset]').hidden = state.title === null && state.subtitle === null;
     $('[data-years-note]').textContent = v.yearsNote ?? '';
     $('[data-years-note]').hidden = !v.yearsNote;
+    // The tuner lists the spaces of every format: only this one's are of use.
+    document.querySelectorAll('.dv-tuner__group').forEach(h => {
+      if (h.textContent.startsWith('Rozestupy')) h.hidden = h.nextElementSibling.hidden = !h.textContent.startsWith(`Rozestupy ${FORMATS[state.format].label} `);
+    });
   }
-  const update = () => { sync(); return render(); };
+  const update = () => { sync(); render(); };
 
   $('.cm-formats').append(...Object.entries(FORMATS).map(([key, f]) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', innerHTML: `${f.label}<small>${f.hint}</small>` });
@@ -174,7 +215,7 @@ export async function chartmaker(root, chart) {
     const type = b.dataset.download;
     b.disabled = true;
     try {
-      const blob = await exclusive(() => type === 'pdf' ? pdf() : file(type));
+      const blob = await files[type]();
       const href = URL.createObjectURL(blob);
       const years = `${state.from}-${state.to}`;
       Object.assign(document.createElement('a'), { href, download: `${[chart.id, years, type !== 'csv' && state.format, type === 'png' && state.resolution > 1 && `${state.resolution}x`].filter(Boolean).join('-')}.${type}` }).click();
@@ -185,10 +226,30 @@ export async function chartmaker(root, chart) {
     } finally { b.disabled = false; }
   });
 
-  if (new URLSearchParams(location.search).has('dev')) {
+  if (dev) {
     document.body.classList.add('cm-dev');
-    dv.tune(chart.id, chart.cfg, render);
-    for (const f of Object.values(FORMATS)) dv.tune(`Text ${f.label}`, f.text, render);
+    $('.cm-devbar').hidden = false;
+    const { colors, ...look } = chart.cfg;
+    dv.tune('Barvy', colors, render, { fields: Object.fromEntries(Object.entries(chart.colorNames).map(([k, label]) => [k, { label }])) });
+    for (const f of Object.values(FORMATS)) dv.tune(`Rozestupy ${f.label}`, f.space, render, { fields: SPACE_FIELDS });
+    dv.tune('Graf', look, render);
+    document.querySelector('script[src*="dataviz-tuner.js"]')?.addEventListener('load', sync);
+
+    const setStyles = next => { styles = next; localStorage.setItem(STORE, JSON.stringify(styles)); render(); };
+    editor = textEditor(canvas, {
+      colors: () => Object.entries(colors).map(([name, value]) => ({ name, value, label: chart.colorNames[name] ?? name })),
+      // A size fits one format; colour, bold and italic hold in all of them.
+      change: (selection, change) => setStyles(addPatch(styles, { ...selection, format: change.size ? state.format : undefined }, change)),
+      reset: id => setStyles(styles.filter(p => p.id !== id || (p.format && p.format !== state.format))),
+    });
+    $('[data-areas]').onchange = showAreas;
+    $('[data-clear]').onclick = () => setStyles(chart.styles);
+    $('[data-copy]').onclick = async e => {
+      const all = { chart: chart.id, cfg: chart.cfg, spaces: Object.fromEntries(Object.entries(FORMATS).map(([k, f]) => [k, f.space])), styles };
+      await navigator.clipboard.writeText(JSON.stringify(all, null, 2));
+      e.target.textContent = 'Zkopírováno ✓';
+      setTimeout(() => { e.target.textContent = 'Kopírovat vše'; }, 1500);
+    };
   }
-  await update();
+  update();
 }

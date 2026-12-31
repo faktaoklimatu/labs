@@ -24,6 +24,8 @@ python3 data/chmi-teplota/update.py
 node teplotni-infografiky-cr/test.mjs
 ```
 
+After a change in `chartmaker/`: `node chartmaker/test.mjs`.
+
 The script prints every value that changed. ČHMÚ adds a month by about the 10th of the next one.
 
 ## Update dataviz
@@ -36,6 +38,6 @@ git commit -m "Update dataviz"
 
 This changes the version for all apps. Check them before pushing.
 
-Paper Mono in `fonts/`: [SIL Open Font License 1.1](fonts/PaperMono-OFL.txt).
+Fonts in `fonts/` are under the SIL Open Font License 1.1: [Paper Mono](fonts/PaperMono-OFL.txt), [Roboto](fonts/Roboto-OFL.txt), [Inter](fonts/Inter-OFL.txt).
 
 Rules for building apps: [AGENTS.md](AGENTS.md).
