@@ -1,16 +1,17 @@
 /* Styling texts straight in the infographic: click a text (all of it), drag over words or double-click one,
  * and a toolbar opens next to it.
  *
- * textEditor(canvas, { colors, change, reset }) → { refresh() }
+ * textEditor(canvas, { colors, change, reset, selected }) → { refresh() }
  *   canvas   the positioned element holding the infographic's SVG
  *   colors   () → [{ name, label, value }], the chart's colours
  *   change   (selection: { id, from?, to?, words? }, { size | color | bold | italic }) → void, then the SVG is redrawn
  *   reset    (id) → void
+ *   selected (id or null) → void, on every refresh
  *   refresh  to call after every redraw
  */
 const AXIS = /^axis-/;
 
-export function textEditor(canvas, { colors, change, reset }) {
+export function textEditor(canvas, { colors, change, reset, selected }) {
   const layer = canvas.appendChild(Object.assign(document.createElement('div'), { className: 'cm-selection' }));
   const bar = canvas.appendChild(Object.assign(document.createElement('div'), { className: 'cm-toolbar ui', hidden: true }));
   bar.setAttribute('role', 'toolbar');
@@ -20,7 +21,7 @@ export function textEditor(canvas, { colors, change, reset }) {
     <div class="cm-tools">
       <button type="button" data-step="-1" aria-label="Zmenšit">−</button><input type="number" min="4" max="200" step="0.5" aria-label="Velikost textu"><button type="button" data-step="1" aria-label="Zvětšit">+</button>
       <button type="button" data-toggle="bold" aria-label="Tučně"><b>B</b></button><button type="button" data-toggle="italic" aria-label="Kurzíva"><i>I</i></button>
-      <input type="color" aria-label="Vlastní barva" title="Vlastní barva"><button type="button" data-reset-text title="Zrušit úpravy tohoto textu">Reset</button>
+      <input type="color" aria-label="Vlastní barva" title="Vlastní barva"><button type="button" data-reset-text title="Zrušit styl i posun tohoto textu">Reset</button>
     </div>`;
   const sizeInput = bar.querySelector('[type=number]'), colorInput = bar.querySelector('[type=color]');
   let selection = null;   // { id, index, from, to, words }; index: which of the elements with this id was clicked
@@ -66,6 +67,7 @@ export function textEditor(canvas, { colors, change, reset }) {
     const el = current();
     if (el && selection.from != null && selection.words !== el.__words.length) selection.from = selection.to = selection.words = undefined;
     bar.hidden = !el;
+    selected(el ? selection.id : null);
     if (!el) { selection = null; return; }
     const marked = selection.from == null ? texts(selection.id).flatMap(t => boxes(t)) : boxes(el, selection.from, selection.to);
     layer.append(...marked.map(b => {
@@ -93,9 +95,9 @@ export function textEditor(canvas, { colors, change, reset }) {
     bar.style.top = `${top - bar.offsetHeight - 8 + canvas.getBoundingClientRect().top > 0 ? top - bar.offsetHeight - 8 : low + 8}px`;
   }
 
-  canvas.addEventListener('mousedown', e => {
-    if (bar.contains(e.target)) return;
-    const el = e.target.closest?.('text[data-text]');
+  canvas.parentNode.addEventListener('mousedown', e => {   // with the background around it: a click there closes the toolbar
+    if (bar.contains(e.target) || e.target.closest('.cm-handles')) return;
+    const el = e.target.closest('text[data-text]') ?? e.target.closest('[data-dv-annotation]')?.querySelector('text');   // or its arrow
     if (!el) { selection = null; refresh(); return; }
     e.preventDefault();
     document.activeElement?.blur();

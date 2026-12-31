@@ -46,13 +46,13 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-devbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: center; margin-bottom: 16px; font-size: 12px; color: #53616e; }
 .cm-devbar button { font-size: 12px; padding: 5px 8px; }
 .cm-dev .cm-canvas > svg { user-select: none; max-height: calc(100vh - 230px); }
-.cm-dev .cm-canvas text[data-text] { pointer-events: all !important; cursor: pointer; }
+.cm-dev .cm-canvas .dv-arrow path, .cm-dev .cm-canvas text[data-text] { pointer-events: all !important; cursor: pointer; }
 .dv-tuner__actions [data-a="copy"] { display: none; }   /* "Kopírovat vše" has the texts too */
-.cm-areas, .cm-selection { position: absolute; inset: 0; pointer-events: none; }
+.cm-areas, .cm-selection, .cm-handles { position: absolute; inset: 0; pointer-events: none; }
 .cm-area { position: absolute; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; font-size: 10px; line-height: 1; color: #3a3a45; }
 .cm-area--padding { background: rgba(26, 136, 255, .18); }
 .cm-area--gap { background: rgba(244, 70, 91, .22); }
-.cm-area--chart { align-items: flex-start; justify-content: flex-start; padding: 3px; outline: 1px dashed #1a88ff; outline-offset: -1px; }
+.cm-area--chart { align-items: flex-end; justify-content: flex-start; padding: 3px; outline: 1px dashed #1a88ff; outline-offset: -1px; }
 .cm-selection div { position: absolute; border-bottom: 2px solid #1a88ff; outline: 1px dashed #1a88ff; }
 .cm-toolbar { position: absolute; z-index: 10; padding: 8px; background: #fff; border: 1px solid #9ba5ad; border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, .2); text-align: left; }
 .cm-swatches, .cm-tools { display: flex; gap: 4px; align-items: center; }
@@ -64,3 +64,12 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-toolbar input { height: 28px; border: 1px solid #9ba5ad; border-radius: 4px; background: #fff; }
 .cm-toolbar input[type="number"] { width: 58px; padding: 0 4px; text-align: center; }
 .cm-toolbar input[type="color"] { width: 32px; padding: 2px; cursor: pointer; }
+.cm-dragging .cm-toolbar { visibility: hidden; }
+.cm-handles svg { position: absolute; width: 100%; height: 100%; overflow: visible; }
+.cm-handles line { stroke: #1a88ff; stroke-width: 1; stroke-dasharray: 3 3; }
+.cm-handle { position: absolute; width: 11px; height: 11px; transform: translate(-50%, -50%); background: #fff; border: 2px solid #1a88ff; border-radius: 50%; cursor: grab; pointer-events: auto; }
+.cm-handle::before { content: ""; position: absolute; inset: -7px; }   /* a bigger target */
+.cm-handle--start { border-radius: 0; }
+.cm-handle--target { background: #1a88ff; }
+.cm-handle--text { width: 24px; height: 24px; line-height: 20px; text-align: center; font-size: 14px; color: #0050ae; cursor: move; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); }
+.cm-dragging, .cm-dragging * { cursor: grabbing !important; }

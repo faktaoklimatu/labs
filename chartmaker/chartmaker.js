@@ -10,17 +10,21 @@
  *     defaultTo(data)       the last year shown at first
  *     view(data, from, to)  → { title, subtitle, alt, rows (for the CSV), … } everything that depends on the years
  *     legend(view)          → [{ id, label, color, mark }], marks of dataviz.legend.mark
- *     draw(plot, view, { width, height, theme, notes, narrow, layout, size, sizes })
+ *     draw(plot, view, { width, height, theme, notes, narrow, size, sizes, annotate })
  *                           appends one <svg> of width × height. sizes: the format's text sizes;
- *                           size(id, px): a text's size after the user's changes
+ *                           size(id, px): a text's size after the user's changes; annotate(g, list, place): dataviz.annotations,
+ *                           each note with an id and `at`, moved where the user put it
  *     cfg                   look values, tunable with ?dev=1. cfg.colors: the chart's colours by name
  *                           (text: the title, muted: subtitle, legend and axes)
  *     colorNames            what the colours are called in the text toolbar
  *     styles                styles of single texts, see text-styles.js
+ *     moves                 { format: { note id: move } }, see note-mover.js
  *   }
- * ?dev=1: sliders for cfg and the spaces, texts styled by clicking them (text-editor.js), everything copied as JSON.
+ * ?dev=1: sliders for cfg and the spaces, texts styled by clicking them (text-editor.js),
+ * notes and arrows moved (note-mover.js), everything copied as JSON.
  */
 import { drawInfographic } from './infographic.js';
+import { noteMover } from './note-mover.js';
 import { textEditor } from './text-editor.js';
 import { addPatch, forFormat } from './text-styles.js';
 
@@ -30,22 +34,23 @@ const MIN_YEARS = 5;
 const RESOLUTIONS = [1, 2, 4];   // times the format's own PNG size
 
 // px of the image, scale of the PNG, text sizes, spaces, and the PDF page in pt.
-// Spaces: from the edge (padding), under the title and subtitle (gaps), around the chart in what is left (chart).
+// Spaces: from the edge (padding), under the title and subtitle (gaps), and the chart's area:
+// under its legend, below and beside it (chart).
 export const FORMATS = {
   slide:  { label: '16:9', hint: 'prezentace', width: 960, height: 540, scale: 2, logo: false, narrow: false, pdf: [960, 540],
     text: { title: 28, subtitle: 17, legend: 14, axis: 14, source: 12 },
-    space: { padding: { top: 28, bottom: 24, left: 28, right: 28 }, gaps: { title: 18, subtitle: 20 }, chart: { top: 24, bottom: 16, left: 0, right: 0 } } },
+    space: { padding: { top: 28, bottom: 24, left: 28, right: 28 }, gaps: { title: 18, subtitle: 20 }, chart: { legend: 24, bottom: 16, left: 0, right: 0 } } },
   a4:     { label: 'A4', hint: 'tisk', width: 842, height: 595.3, scale: 3508 / 842, logo: false, narrow: false, pdf: [841.89, 595.28],
     text: { title: 26, subtitle: 16, legend: 12, axis: 12, source: 10 },
-    space: { padding: { top: 32, bottom: 28, left: 32, right: 32 }, gaps: { title: 18, subtitle: 20 }, chart: { top: 28, bottom: 20, left: 0, right: 0 } } },
+    space: { padding: { top: 32, bottom: 28, left: 32, right: 32 }, gaps: { title: 18, subtitle: 20 }, chart: { legend: 28, bottom: 20, left: 0, right: 0 } } },
   social: { label: '3:4', hint: 'sociální sítě', width: 540, height: 720, scale: 2, logo: true, narrow: true, pdf: [540, 720],
     text: { title: 27, subtitle: 17, legend: 13, axis: 13, source: 12 },
-    space: { padding: { top: 28, bottom: 24, left: 24, right: 24 }, gaps: { title: 18, subtitle: 20 }, chart: { top: 24, bottom: 20, left: 0, right: 0 } } },
+    space: { padding: { top: 28, bottom: 24, left: 24, right: 24 }, gaps: { title: 18, subtitle: 20 }, chart: { legend: 24, bottom: 20, left: 0, right: 0 } } },
 };
 const SPACE_FIELDS = Object.fromEntries([
   ['padding.top', 'okraj nahoře'], ['padding.bottom', 'okraj dole'], ['padding.left', 'okraj vlevo'], ['padding.right', 'okraj vpravo'],
   ['gaps.title', 'pod nadpisem'], ['gaps.subtitle', 'pod podnadpisem'],
-  ['chart.top', 'nad grafem'], ['chart.bottom', 'pod grafem'], ['chart.left', 'vlevo od grafu'], ['chart.right', 'vpravo od grafu'],
+  ['chart.legend', 'pod legendou'], ['chart.bottom', 'pod grafem'], ['chart.left', 'vlevo od grafu'], ['chart.right', 'vpravo od grafu'],
 ].map(([key, label]) => [key, { label, min: 0, max: 200, step: 1 }]));
 
 const scripts = {};
@@ -79,9 +84,9 @@ const FORM = `
   </form>
   <section class="cm-preview">
     <div class="cm-devbar ui" hidden>
-      <span>Klikněte na text, nebo přetáhněte přes slova.</span>
+      <span>Klikněte na text, poznámku nebo šipku. Tažením přes slova vyberete jen část.</span>
       <label class="cm-check"><input type="checkbox" data-areas> Ukázat rozestupy</label>
-      <button type="button" data-copy>Kopírovat vše</button><button type="button" data-clear>Zrušit styly textů</button>
+      <button type="button" data-copy>Kopírovat vše</button><button type="button" data-clear>Zrušit úpravy textů a šipek</button>
     </div>
     <div class="cm-canvas"></div><p class="ui cm-status" role="status">Načítám…</p>
   </section>`;
@@ -91,7 +96,7 @@ export async function chartmaker(root, chart) {
   root.classList.add('cm');
   root.innerHTML = FORM;
   const $ = s => root.querySelector(s);
-  const dev = new URLSearchParams(location.search).has('dev'), STORE = `cm-styles:${chart.id}`;
+  const dev = new URLSearchParams(location.search).has('dev'), STORE = `cm-styles:${chart.id}`, MOVES = `cm-moves:${chart.id}`;
   const form = $('form'), field = form.elements, canvas = $('.cm-canvas'), status = $('.cm-status');
 
   let source, data;
@@ -110,8 +115,11 @@ export async function chartmaker(root, chart) {
   const view = () => chart.view(data, state.from, state.to);
   const colorOf = c => chart.cfg.colors[c] ?? c;
 
-  let styles = chart.styles;
-  if (dev) try { styles = JSON.parse(localStorage.getItem(STORE)) ?? styles; } catch (e) { /* the chart's own */ }
+  let styles = chart.styles, moves = chart.moves;
+  if (dev) try {
+    styles = JSON.parse(localStorage.getItem(STORE)) ?? styles;
+    moves = JSON.parse(localStorage.getItem(MOVES)) ?? moves;
+  } catch (e) { /* the chart's own */ }
 
   // Italics are families of their own: dataviz picks an export font by family and weight only.
   for (const f of ['Roboto', 'Inter']) dv.export.fonts[`${f.toLowerCase()} italic`] = Object.fromEntries([400, 700]
@@ -123,7 +131,7 @@ export async function chartmaker(root, chart) {
     try {
       drawn?.svg.remove();
       drawn = drawInfographic(canvas, {
-        chart, view: v, format: FORMATS[state.format], notes: state.notes, colorOf, styles: forFormat(styles, state.format),
+        chart, view: v, format: FORMATS[state.format], notes: state.notes, colorOf, styles: forFormat(styles, state.format), moves: moves[state.format] ?? {},
         texts: { title: state.title ?? v.title, subtitle: state.subtitle ?? v.subtitle, source: source.nazev },
       });
       status.textContent = '';
@@ -236,16 +244,26 @@ export async function chartmaker(root, chart) {
     document.querySelector('script[src*="dataviz-tuner.js"]')?.addEventListener('load', sync);
 
     const setStyles = next => { styles = next; localStorage.setItem(STORE, JSON.stringify(styles)); render(); };
+    const setMoves = next => { moves = next; localStorage.setItem(MOVES, JSON.stringify(moves)); render(); };
+    const without = (id, { [id]: gone, ...rest } = {}) => rest;
+    const mover = noteMover(canvas, {
+      get: id => moves[state.format]?.[id],
+      set: (id, move) => setMoves({ ...moves, [state.format]: { ...moves[state.format], [id]: move } }),
+    });
     editor = textEditor(canvas, {
+      selected: mover.show,
       colors: () => Object.entries(colors).map(([name, value]) => ({ name, value, label: chart.colorNames[name] ?? name })),
       // A size fits one format; colour, bold and italic hold in all of them.
       change: (selection, change) => setStyles(addPatch(styles, { ...selection, format: change.size ? state.format : undefined }, change)),
-      reset: id => setStyles(styles.filter(p => p.id !== id || (p.format && p.format !== state.format))),
+      reset: id => {
+        setMoves({ ...moves, [state.format]: without(id.replace(/^note-/, ''), moves[state.format]) });
+        setStyles(styles.filter(p => p.id !== id || (p.format && p.format !== state.format)));
+      },
     });
     $('[data-areas]').onchange = showAreas;
-    $('[data-clear]').onclick = () => setStyles(chart.styles);
+    $('[data-clear]').onclick = () => { setMoves(chart.moves); setStyles(chart.styles); };
     $('[data-copy]').onclick = async e => {
-      const all = { chart: chart.id, cfg: chart.cfg, spaces: Object.fromEntries(Object.entries(FORMATS).map(([k, f]) => [k, f.space])), styles };
+      const all = { chart: chart.id, cfg: chart.cfg, spaces: Object.fromEntries(Object.entries(FORMATS).map(([k, f]) => [k, f.space])), styles, moves };
       await navigator.clipboard.writeText(JSON.stringify(all, null, 2));
       e.target.textContent = 'Zkopírováno ✓';
       setTimeout(() => { e.target.textContent = 'Kopírovat vše'; }, 1500);

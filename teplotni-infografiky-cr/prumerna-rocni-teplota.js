@@ -75,7 +75,7 @@ const legend = v => [
   v.last.estimate && { id: 'odhad', label: `Odhad pro rok ${v.last.year}`, color: CFG.colors.yearly, mark: 'ring' },
 ].filter(Boolean);
 
-function draw(plot, v, { width, height, theme, notes, narrow, layout, size, sizes }) {
+function draw(plot, v, { width, height, theme, notes, narrow, size, sizes, annotate }) {
   const dv = window.dataviz, { data, average, trend, last } = v, { colors } = CFG;
   const smoothed = smoothedOf(v);
 
@@ -134,7 +134,7 @@ function draw(plot, v, { width, height, theme, notes, narrow, layout, size, size
     target: { x: last.year, y: last.value }, at: px(left - 4, lastY), side: 'right', color: colors.yearly,
     fontSize: size('note-posledni-rok', sizes.axis), strokeWidth: CFG.arrow.lineWidth, headSize: CFG.arrow.headSize, background: false,
   });
-  dv.annotations(g, list, { xScale: x, yScale: y, inner: { w: W, h: H } }, { layout }, theme);
+  annotate(g, list, { xScale: x, yScale: y, inner: { w: W, h: H } });
 }
 
 export default {
@@ -146,4 +146,5 @@ export default {
   defaultTo: data => data.filter(d => !d.estimate).pop().year,
   view, legend, draw, cfg: CFG, colorNames: COLOR_NAMES,
   styles: [],
+  moves: {},
 };
