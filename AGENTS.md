@@ -13,6 +13,7 @@
 - `chartmaker/` is shared: texts, preview, formats, downloads, advanced edits. It knows nothing about any one chart.
 - Two layers of use. Always there: what colleagues need for one download. "Pokročilé úpravy": the look of the chart. New controls go to the second layer unless most people need them.
 - Sections of the left sidebar: Zobrazení (views of the chart and their download), Data, Obsah. Each is closed, open, or open in full: + and − open and close it, the dots next to them add what is needed less often.
+- What an infographic is for (`uses.js`): first the place (Prezentace, Tisk, Sítě, Vlastní), then the kind, shown as a list when a place has more of them. A new kind: its format in `FORMATS`, its entry in `PLACES` and its small picture.
 - A chart is one file in its app (examples: `teplotni-infografiky-cr/prumerna-rocni-teplota.js`, `tropicke-a-ledove-dny.js`). What it must export is described at the top of `chartmaker/chartmaker.js`. Add it to `charts` in the app's `index.html`: the app's start page shows all of them (`gallery.js`), `?graf=<id>` opens one.
 - Every note in a chart has an `id` and an `at`, and is drawn with `annotate`, so it can be moved by hand.
 - A chart names its colours once, in `cfg.colors`; everything else refers to them by name. `text`, `muted`, `axis` and `grid` are in every chart (`UNIVERSAL` in `panel.js`), the others need a name in `colorNames`.
