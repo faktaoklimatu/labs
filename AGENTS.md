@@ -4,6 +4,7 @@
 - Plain HTML, CSS and JavaScript, no build step. Relative paths only.
 - Add a link to each new app in the root `index.html`.
 - Every page has `<meta name="robots" content="noindex">` and a visible note that it is an experiment and may contain errors.
+- UI elements use Paper Mono: link `../labs.css`. It covers form controls, `label` and `nav`; add class `ui` to anything else. Body text and charts keep their own fonts.
 - State the source of all data, and the assumptions behind calculations.
 - The repository and site are public: no API keys, passwords or unpublished data.
 

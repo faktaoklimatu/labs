@@ -27,4 +27,6 @@ git commit -m "Update dataviz"
 
 This changes the version for all apps. Check them before pushing.
 
+Paper Mono in `fonts/`: [SIL Open Font License 1.1](fonts/PaperMono-OFL.txt).
+
 Rules for building apps: [AGENTS.md](AGENTS.md).
