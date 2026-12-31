@@ -21,7 +21,7 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
 .cm-form, .cm-panel { overflow-y: auto; background: #fff; }
 .cm-form { grid-area: form; display: flex; flex-direction: column; padding: 8px 16px 16px; border-right: 1px solid #dde3ea; }
-.cm-preview { grid-area: preview; display: flex; flex-direction: column; min-width: 0; padding: 16px 24px; text-align: center; }
+.cm-preview { grid-area: preview; display: flex; flex-direction: column; min-width: 0; padding: 16px 24px; background: radial-gradient(circle, #c6ced9 1px, transparent 1.5px) 0 0 / 20px 20px; text-align: center; }
 .cm-preview::before { content: ""; flex: 1; }   /* a little above the middle */
 .cm-preview::after { content: ""; flex: 2.5; }
 .cm-panel { grid-area: panel; width: 290px; padding: 12px 16px 16px; border-left: 1px solid #dde3ea; }
@@ -89,10 +89,14 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm--animation { --around: 175px; }
 .cm-canvas { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
 .cm-canvas > svg { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100vh - var(--around, 130px)); background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .12); }
+/* dataviz draws them unsmoothed: Firefox then drops a line thinner than one px of the screen */
+.cm-canvas .dv-axis .tick line, .cm-canvas .dv-axis .domain { shape-rendering: auto; }
 .cm-stage--zoomed { overflow: auto; max-height: calc(100vh - var(--around, 130px)); }
 .cm-stage--zoomed .cm-canvas { max-width: none; }
 .cm-stage--zoomed .cm-canvas > svg { width: 100%; max-width: none; max-height: none; box-shadow: none; }
 .cm-zoom, .cm-status { margin-left: var(--chart-left, 0); text-align: left; }
+.cm-zoom, .cm-status { width: fit-content; }
+.cm-zoom, .cm-status, .cm-player { background: #f4f6f9; }   /* no dots behind small texts */
 .cm-zoom { margin-top: 10px; color: #53616e; font-size: 11px; }
 .cm .cm-zoom button { padding: 2px 6px; border: 0; background: none; color: #0050ae; font-size: 11px; }
 .cm .cm-zoom button:hover { text-decoration: underline; }
