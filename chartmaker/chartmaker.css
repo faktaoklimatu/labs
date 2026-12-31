@@ -75,12 +75,10 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-segments button { flex: 1; }
 .cm .cm-places button { flex: auto; padding: 6px 4px; }
 .cm-kinds { display: flex; flex-direction: column; border: 1px solid #c3ccd6; border-radius: 4px; overflow: hidden; }
-.cm .cm-kinds button { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 0; border-radius: 0; box-shadow: 0 -1px #c3ccd6; text-align: left; }
+.cm .cm-kinds button { padding: 6px 10px; border: 0; border-radius: 0; box-shadow: 0 -1px #c3ccd6; text-align: left; }
 .cm .cm-kinds button:not(:disabled):hover { color: #0050ae; }
 .cm .cm-kinds button[aria-pressed="true"] { background: #e4edf8; color: #0050ae; }
 .cm-kinds button:focus-visible { outline-offset: -2px; }
-.cm-kinds svg { flex: none; width: 36px; height: 24px; }
-.cm-kinds svg * { vector-effect: non-scaling-stroke; }
 .cm-size { display: flex; align-items: center; gap: 6px; }
 .cm-form input[type="number"] { width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid #c3ccd6; border-radius: 4px; background: #fff; color: inherit; font-size: 12px; }
 .cm-form input:invalid { border-color: #c8102e; }

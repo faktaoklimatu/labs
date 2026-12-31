@@ -51,7 +51,7 @@ import { isFull, isOpen, moreLabel, rememberSections } from './sections.js';
 import { spaceEditor } from './space-editor.js';
 import { textEditor } from './text-editor.js';
 import { addPatch, forFormat } from './text-styles.js';
-import { PLACES, picture } from './uses.js';
+import { PLACES } from './uses.js';
 import { fill, hasOwnNumbers, unfilled } from './values.js';
 import { video } from './video.js';
 
@@ -341,7 +341,6 @@ export async function chartmaker(root, chart, { name }) {
     const place = PLACES.find(p => viewNow() in p.kinds), one = Object.keys(place.kinds).length === 1;
     root.querySelectorAll('[data-place]').forEach(b => b.setAttribute('aria-pressed', b.dataset.place === place.label));
     root.querySelectorAll('[data-format]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.format === viewNow()); b.hidden = !(b.dataset.format in place.kinds); });
-    $('.cm-kinds').hidden = one;
     $('[data-view-note]').textContent = `${place.label}${one ? '' : `, ${place.kinds[viewNow()].toLowerCase()}`}: ${f.label ? `${f.label}, ` : ''}${px(f.width)} × ${px(f.height)} px`;
     $('.cm-pages').hidden = !state.carousel;
     root.classList.toggle('cm--carousel', state.carousel);
@@ -391,11 +390,9 @@ export async function chartmaker(root, chart, { name }) {
     place.dataset.place = label;
     $('.cm-places').append(place);
     $('.cm-kinds').append(...all.map(kind => {
-      const b = Object.assign(document.createElement('button'), { type: 'button', disabled: isMissing(kind), onclick: () => { lastOf[label] = kind; use(kind); } });
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: kinds[kind], disabled: isMissing(kind), onclick: () => { lastOf[label] = kind; use(kind); } });
       b.dataset.format = kind;
-      if (all.length > 1) b.innerHTML = picture(kind);
       if (b.disabled) b.title = 'Tento graf karusel nemá';
-      b.append(kinds[kind]);
       return b;
     }));
   }
