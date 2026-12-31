@@ -51,6 +51,7 @@ import { isFull, isOpen, moreLabel, rememberSections } from './sections.js';
 import { spaceEditor } from './space-editor.js';
 import { textEditor } from './text-editor.js';
 import { addPatch, forFormat } from './text-styles.js';
+import { PLACES, picture } from './uses.js';
 import { fill, hasOwnNumbers, unfilled } from './values.js';
 import { video } from './video.js';
 
@@ -67,22 +68,20 @@ const VIDEO_SIDE = 1920;         // px of a video's longer side at most
 // Spaces: from the edge (padding), under the title and subtitle (gaps), and the chart's area:
 // under its legend, below and beside it (chart).
 export const FORMATS = {
-  slide:  { label: '16:9', hint: 'prezentace', width: 960, height: 540, scale: 2, logo: false, foot: 'short', narrow: false, pdf: [960, 540],
+  slide:  { label: '16:9', width: 960, height: 540, scale: 2, logo: false, foot: 'short', narrow: false, pdf: [960, 540],
     text: { title: 28, subtitle: 17, legend: 14, axis: 14, source: 12 },
     space: { padding: { top: 28, bottom: 24, left: 28, right: 28 }, gaps: { title: 18, subtitle: 20 }, chart: { legend: 24, bottom: 16, left: 0, right: 0 } } },
-  a4:     { label: 'A4', hint: 'tisk', width: 842, height: 595.3, scale: 3508 / 842, logo: true, foot: 'full', narrow: false, pdf: [841.89, 595.28],
+  a4:     { label: 'A4 na šířku', width: 842, height: 595.3, scale: 3508 / 842, logo: true, foot: 'full', narrow: false, pdf: [841.89, 595.28],
     text: { title: 26, subtitle: 18, legend: 12, axis: 12, source: 10, licence: 7, note: 12, number: 25 },
     space: { padding: { top: 33, bottom: 24, left: 37, right: 37 }, gaps: { title: 28, subtitle: 25 }, chart: { legend: 6, bottom: 36, left: 0, right: 0 } } },
   // Text sizes, margins and gaps of the FoK Instagram template in Canva (1080 px wide, here halved).
-  social: { label: '3:4', hint: 'sociální sítě', width: 540, height: 720, scale: 2, logo: true, foot: 'symbol', narrow: true, pdf: [540, 720], line: 1.11,
+  social: { label: '3:4', width: 540, height: 720, scale: 2, logo: true, foot: 'symbol', narrow: true, pdf: [540, 720], line: 1.11,
     text: { title: 31.5, subtitle: 18.5, legend: 12, axis: 12, source: 8, note: 14 },
     space: { padding: { top: 43, bottom: 16, left: 45, right: 45 }, gaps: { title: 26, subtitle: 49 }, chart: { legend: 24, bottom: 20, left: 0, right: 0 } } },
 };
 // Any size, laid out as the format of the nearer shape; its px come from custom-size.js.
-FORMATS.custom = { ...structuredClone(FORMATS.slide), label: 'Vlastní', hint: 'vlastní rozměr', logo: true, like: 'slide' };
-FORMATS.customTall = { ...structuredClone(FORMATS.social), like: 'social' };
-const CAROUSEL = { label: 'Karusel', hint: 'sociální sítě, víc stran 3:4' };   // pages in the 3:4 format, with its edits
-const VIEWS = ['slide', 'a4', 'social', 'carousel', 'custom'];
+FORMATS.custom = { ...structuredClone(FORMATS.slide), label: null, logo: true, like: 'slide' };
+FORMATS.customTall = { ...structuredClone(FORMATS.social), label: null, like: 'social' };
 const ROW = { gap: 16, least: 200 };   // px between the pages of a carousel in a row, and of the narrowest page
 const HINTS = { svg: 'k dalším úpravám', pdf: 'k tisku', csv: 'data grafu' };
 const isCustom = format => format.startsWith('custom');
@@ -107,7 +106,8 @@ const page = chart => `
   </header>
   <form class="cm-form ui" autocomplete="off">
     ${section('Zobrazení', `
-      <div class="cm-formats" role="group" aria-label="Formát"></div>
+      <div class="cm-places" role="group" aria-label="Kam"></div>
+      <div class="cm-kinds" role="group" aria-label="Druh"></div>
       <div class="cm-size" hidden>
         <input type="number" name="width" min="${SIZE_LIMITS.min}" max="${SIZE_LIMITS.max}" aria-label="Šířka v px"> × <input type="number" name="height" min="${SIZE_LIMITS.min}" max="${SIZE_LIMITS.max}" aria-label="Výška v px"> px
       </div>
@@ -338,9 +338,11 @@ export async function chartmaker(root, chart, { name }) {
     $('[data-hint="pdf"]').textContent = state.carousel ? `všechny strany (${chart.carousel.length})` : HINTS.pdf;
     root.querySelectorAll('[data-resolution]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.resolution === state.resolution));
     root.querySelectorAll('[data-resolution]').forEach(b => { b.disabled = tooLarge(+b.dataset.resolution); });
-    root.querySelectorAll('[data-format]').forEach(b => b.setAttribute('aria-pressed', b.dataset.format === viewNow()));
-    const chosen = FORMATS[viewNow()] ?? CAROUSEL;
-    $('[data-view-note]').textContent = `${chosen.label}: ${chosen.hint}, ${px(f.width)} × ${px(f.height)} px`;
+    const place = PLACES.find(p => viewNow() in p.kinds), one = Object.keys(place.kinds).length === 1;
+    root.querySelectorAll('[data-place]').forEach(b => b.setAttribute('aria-pressed', b.dataset.place === place.label));
+    root.querySelectorAll('[data-format]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.format === viewNow()); b.hidden = !(b.dataset.format in place.kinds); });
+    $('.cm-kinds').hidden = one;
+    $('[data-view-note]').textContent = `${place.label}${one ? '' : `, ${place.kinds[viewNow()].toLowerCase()}`}: ${f.label ? `${f.label}, ` : ''}${px(f.width)} × ${px(f.height)} px`;
     $('.cm-pages').hidden = !state.carousel;
     root.classList.toggle('cm--carousel', state.carousel);
     if (state.carousel) {
@@ -377,18 +379,26 @@ export async function chartmaker(root, chart, { name }) {
   }
   const update = () => { sync(); render(); };
 
-  $('.cm-formats').append(...VIEWS.map(key => {
-    const { label, hint } = FORMATS[key] ?? CAROUSEL, missing = key === 'carousel' && !chart.carousel;
-    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label, title: missing ? 'Tento graf karusel nemá' : hint, disabled: missing });
-    b.dataset.format = key;
-    b.onclick = () => {
-      state.carousel = key === 'carousel';
-      state.page = 0;
-      if (key === 'custom') resize(); else state.format = state.carousel ? 'social' : key;
-      update();
-    };
-    return b;
-  }));
+  function use(kind) {
+    state.carousel = kind === 'carousel';   // its pages are in the 3:4 format, with its edits
+    state.page = 0;
+    if (kind === 'custom') resize(); else state.format = state.carousel ? 'social' : kind;
+    update();
+  }
+  const isMissing = kind => kind === 'carousel' && !chart.carousel, lastOf = {};   // the kind last used in each place
+  for (const { label, kinds } of PLACES) {
+    const all = Object.keys(kinds), place = Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: () => use(lastOf[label] ?? all[0]) });
+    place.dataset.place = label;
+    $('.cm-places').append(place);
+    $('.cm-kinds').append(...all.map(kind => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', disabled: isMissing(kind), onclick: () => { lastOf[label] = kind; use(kind); } });
+      b.dataset.format = kind;
+      if (all.length > 1) b.innerHTML = picture(kind);
+      if (b.disabled) b.title = 'Tento graf karusel nemá';
+      b.append(kinds[kind]);
+      return b;
+    }));
+  }
   root.querySelectorAll('[data-page]').forEach(b => b.onclick = () => { state.page += +b.dataset.page; update(); });
   $('[data-row]').onclick = () => { state.row = !state.row; zoom = null; update(); };
   function resize() {
