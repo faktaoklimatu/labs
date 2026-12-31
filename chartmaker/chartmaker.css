@@ -51,7 +51,10 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm .cm-hint { font-family: "Paper Mono", ui-monospace, monospace; }
 .cm-panel .cm-hint { margin-bottom: 12px; }
 .cm-panel .cm-check { margin-bottom: 8px; }
-.cm-warning { margin-top: auto; padding-top: 16px; }
+.cm-animation { margin-top: auto; padding: 12px 0; border: solid #e8ecf1; border-width: 1px 0; }
+.cm .cm-animation .cm-switch { flex-direction: row-reverse; justify-content: space-between; width: 100%; padding: 0; font-weight: 700; }
+.cm-animation-settings:not([hidden]) { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.cm-warning { padding-top: 12px; }
 
 .cm-formats, .cm-segments { display: flex; }
 .cm-formats button, .cm-segments button { border-radius: 0; margin-left: -1px; }
@@ -59,9 +62,6 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-formats button:last-child, .cm-segments button:last-child { border-radius: 0 4px 4px 0; }
 .cm-formats button, .cm-segments button { flex: 1; }
 .cm-output { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 16px; }
-.cm-tabs { display: flex; gap: 16px; margin-bottom: 4px; border-bottom: 1px solid #dde3ea; }
-.cm .cm-tabs button { margin-bottom: -1px; padding: 6px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: #53616e; }
-.cm .cm-tabs button[aria-selected="true"] { border-color: #0050ae; color: inherit; font-weight: 700; }
 .cm-size { display: flex; align-items: center; gap: 6px; }
 .cm-form input[type="number"] { width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid #c3ccd6; border-radius: 4px; background: #fff; color: inherit; font-size: 12px; }
 .cm-form input:invalid { border-color: #c8102e; }

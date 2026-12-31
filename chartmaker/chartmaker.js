@@ -85,22 +85,17 @@ const page = () => `
   </header>
   <form class="cm-form ui" autocomplete="off">
     <div class="cm-output">
-      <div class="cm-tabs" role="tablist"><button type="button" role="tab" data-tab="image">Obrázek</button><button type="button" role="tab" data-tab="animation">Animace</button></div>
       <div class="cm-formats" role="group" aria-label="Formát"></div>
       <div class="cm-size" hidden>
         <input type="number" name="width" min="${SIZE_LIMITS.min}" max="${SIZE_LIMITS.max}" aria-label="Šířka v px"> × <input type="number" name="height" min="${SIZE_LIMITS.min}" max="${SIZE_LIMITS.max}" aria-label="Výška v px"> px
       </div>
-      <button type="button" class="cm-primary" data-only="image" data-menu popovertarget="cm-download">Stáhnout</button>
-      <button type="button" class="cm-primary" data-only="animation" data-video>Stáhnout MP4</button>
+      <button type="button" class="cm-primary" data-menu popovertarget="cm-download">Stáhnout</button>
     </div>
     <div id="cm-download" class="cm-download" popover>
       <button type="button" data-download="png">PNG <small data-size></small></button>
       <div class="cm-segments" role="group" aria-label="Rozlišení PNG">${RESOLUTIONS.map(r => `<button type="button" data-resolution="${r}">${r}×</button>`).join('')}</div>
       ${Object.entries({ svg: 'k dalším úpravám', pdf: 'k tisku', csv: 'data grafu' }).map(([type, hint]) => `<button type="button" data-download="${type}">${type.toUpperCase()} <small>${hint}</small></button>`).join('')}
     </div>
-    <div data-only="animation">${section('Animace', `
-      <div class="cm-row"><label>Délka (s) <input type="number" name="duration" min="2" max="60" step="1"></label><label>Závěr (s) <input type="number" name="hold" min="0" max="30" step="1"></label></div>
-      <p class="cm-hint">Závěr: jak dlouho na konci zůstane hotový graf.</p>`)}</div>
     ${section('Texty', `
       <label>Nadpis <textarea name="title" rows="2"></textarea></label>
       <label>Podnadpis <textarea name="subtitle" rows="3"></textarea></label>
@@ -115,11 +110,19 @@ const page = () => `
     ${section('Zobrazit', `
       <label class="cm-check"><input type="checkbox" name="logo"> Logo</label>
       <label class="cm-check"><input type="checkbox" name="notes" checked> Poznámky a šipky</label>`)}
+    <div class="cm-animation">
+      <button type="button" class="cm-switch" role="switch" aria-checked="false" data-animate>Animace</button>
+      <div class="cm-animation-settings" data-animated hidden>
+        <div class="cm-row"><label>Délka (s) <input type="number" name="duration" min="2" max="60" step="1"></label><label>Závěr (s) <input type="number" name="hold" min="0" max="30" step="1"></label></div>
+        <p class="cm-hint">Závěr: jak dlouho na konci zůstane hotový graf.</p>
+        <button type="button" data-video>Stáhnout MP4</button>
+      </div>
+    </div>
     <p class="cm-hint cm-warning">Experiment, může obsahovat chyby. Před zveřejněním grafu zkontrolujte čísla.</p>
   </form>
   <section class="cm-preview">
     <div class="cm-stage"><div class="cm-canvas"></div></div>
-    <div class="cm-player ui" data-only="animation"><button type="button" data-play></button><input type="range" min="0" max="1" step="any" aria-label="Místo v animaci"><span data-time></span></div>
+    <div class="cm-player ui" data-animated hidden><button type="button" data-play></button><input type="range" min="0" max="1" step="any" aria-label="Místo v animaci"><span data-time></span></div>
     <div class="cm-zoom ui">Zobrazení: <button type="button" data-zoom="-1" aria-label="Oddálit">−</button><span data-zoom-now></span><button type="button" data-zoom="1" aria-label="Přiblížit">+</button><button type="button" data-zoom="0">přizpůsobit</button></div>
     <p class="ui cm-status" role="status">Načítám…</p>
   </section>
@@ -147,7 +150,7 @@ export async function chartmaker(root, chart, { name }) {
   }
 
   const years = chart.years(data);
-  const state = { format: 'slide', from: years[0].year, to: chart.defaultTo(data), title: null, subtitle: null, notes: true, logo: {}, resolution: 1, tab: 'image', size: [1080, 1080], duration: 8, hold: 3 };
+  const state = { format: 'slide', from: years[0].year, to: chart.defaultTo(data), title: null, subtitle: null, notes: true, logo: {}, resolution: 1, animated: false, size: [1080, 1080], duration: 8, hold: 3 };
   const showsLogo = () => state.logo[state.format] ?? FORMATS[state.format].logo;
   const view = () => chart.view(data, state.from, state.to);
   const colorOf = c => chart.cfg.colors[c] ?? c;
@@ -189,7 +192,7 @@ export async function chartmaker(root, chart, { name }) {
   const total = () => state.duration + state.hold, seconds = v => v.toFixed(1).replace('.', ',');
   function seek(to) {
     position = to;
-    movie.at(state.tab === 'animation' ? to * total() / state.duration : 1);
+    movie.at(state.animated ? to * total() / state.duration : 1);
     $('.cm-player input').value = to;
     $('[data-time]').textContent = `${seconds(to * total())} / ${seconds(total())} s`;
     $('[data-play]').textContent = playing ? 'Zastavit' : 'Přehrát';
@@ -247,6 +250,7 @@ export async function chartmaker(root, chart, { name }) {
 
   // dataviz composes files around a chart with its own spaces; here the infographic is complete, so it adds none.
   function image(format) {
+    stop(1);   // an image is the complete infographic, wherever the player is
     const f = FORMATS[state.format];
     return dv.export(drawn.svg, {
       format, save: false, scale: f.scale * state.resolution, parts: { credit: false },
@@ -279,9 +283,9 @@ export async function chartmaker(root, chart, { name }) {
     root.querySelectorAll('[data-resolution]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.resolution === state.resolution));
     root.querySelectorAll('[data-resolution]').forEach(b => { b.disabled = tooLarge(+b.dataset.resolution); });
     root.querySelectorAll('[data-format]').forEach(b => b.setAttribute('aria-pressed', b.dataset.format === state.format || (isCustom(b.dataset.format) && isCustom(state.format))));
-    root.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === state.tab));
-    root.querySelectorAll('[data-only]').forEach(el => { el.hidden = el.dataset.only !== state.tab; });
-    root.classList.toggle('cm--animation', state.tab === 'animation');
+    $('[data-animate]').setAttribute('aria-checked', state.animated);
+    root.querySelectorAll('[data-animated]').forEach(el => { el.hidden = !state.animated; });
+    root.classList.toggle('cm--animation', state.animated);
     $('.cm-size').hidden = !isCustom(state.format);
     ['width', 'height'].forEach((k, i) => { if (document.activeElement !== field[k]) field[k].value = state.size[i]; });
     for (const k of ['duration', 'hold']) if (document.activeElement !== field[k]) field[k].value = state[k];
@@ -334,13 +338,15 @@ export async function chartmaker(root, chart, { name }) {
   limited(field.height, v => { state.size = [state.size[0], v]; resize(); });
   limited(field.duration, v => { state.duration = v; });
   limited(field.hold, v => { state.hold = v; });
-  root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
-    if (state.tab === b.dataset.tab) return;
-    state.tab = b.dataset.tab;
+  $('[data-animate]').onclick = () => {
+    making?.abort();
+    state.animated = !state.animated;
     stop(1);
     update();
-    if (state.tab === 'animation' && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
-  });
+    if (!state.animated) return;
+    $('.cm-warning').scrollIntoView({ block: 'nearest' });
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) play();
+  };
   $('[data-menu]').onclick = () => {
     const at = $('[data-menu]').getBoundingClientRect();
     Object.assign($('.cm-download').style, { left: `${at.left}px`, top: `${at.bottom + 4}px`, width: `${at.width}px` });
@@ -392,7 +398,6 @@ export async function chartmaker(root, chart, { name }) {
     button.textContent = 'Zrušit';
     $('[data-play]').disabled = true;
     try {
-      stop(1);   // the export takes the infographic as it is now: complete
       const svg = await (await image('svg')).text();
       $('[data-play]').disabled = false;
       save(await video(svg, chart.animation, {
