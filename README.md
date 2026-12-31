@@ -1,0 +1,30 @@
+# labs
+
+Experimental apps and prototypes of [Fakta o klimatu](https://faktaoklimatu.cz), built with AI.
+Data and calculations may contain errors.
+
+Online: https://faktaoklimatu.github.io/labs/
+
+## Run locally
+
+```sh
+git clone --recurse-submodules https://github.com/faktaoklimatu/labs.git
+cd labs
+python3 -m http.server 4200
+```
+
+Then open http://localhost:4200/.
+
+`dataviz` is a submodule of a private repository, so cloning it needs access to the faktaoklimatu organisation.
+
+## Update dataviz
+
+```sh
+git submodule update --remote dataviz
+git add dataviz
+git commit -m "Update dataviz"
+```
+
+This changes the version for all apps. Check them before pushing.
+
+Rules for building apps: [AGENTS.md](AGENTS.md).
