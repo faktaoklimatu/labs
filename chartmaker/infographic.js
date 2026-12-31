@@ -1,6 +1,7 @@
 /* The whole infographic as one live SVG: title, subtitle, legend, chart, source, logo.
  *
- * drawInfographic(parent, { chart, view, format, texts: { title, subtitle, source }, styles, moves, colorOf, notes }) → { svg, areas }
+ * drawInfographic(parent, { chart, view, format, texts: { title, subtitle, source }, styles, moves, colorOf, notes, logo }) → { svg, areas }
+ *   logo     the two-line logo as an <svg>, or null for none
  *   format   an entry of FORMATS: size, text sizes, spaces
  *   areas    the spaces as boxes [{ kind: 'padding' | 'gap' | 'chart', label, x, y, w, h }], for showing them
  * Every text carries data-text, the id its styles refer to.
@@ -9,10 +10,10 @@ import { annotate } from './note-mover.js';
 import { italicFamily, patchText, wholeSize, wordStyles, countWords } from './text-styles.js';
 
 const LINE = 1.25, CAP = 0.73;   // line height and cap height, in em
-const LOGO_HEIGHT = 27;
+const FOOT_LOGO = 27, TOP_LOGO = { height: 30, rise: 6, gap: 24 };   // the top one stands a little above the title's capitals
 const LEGEND = { gap: 6, item: 18, row: 1.7 };
 
-export function drawInfographic(parent, { chart, view, format, texts, styles, moves, colorOf, notes }) {
+export function drawInfographic(parent, { chart, view, format, texts, styles, moves, colorOf, notes, logo }) {
   const dv = window.dataviz;
   const { width: W, height: H, text: sizes, space: { padding, gaps, chart: inset } } = format;
   const size = (id, fallback) => wholeSize(styles, id, fallback);
@@ -22,6 +23,15 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   const colors = { text: theme.color.text.default, muted: theme.color.text.muted, ...chart.cfg.colors };
   const areas = [];
   const inner = W - padding.left - padding.right;
+
+  function placeLogo(source, x, y, height) {
+    const mark = document.importNode(source, true), [, , w, h] = mark.getAttribute('viewBox').split(/[\s,]+/).map(Number), width = height * w / h;
+    for (const [k, v] of Object.entries({ x: x ?? W - padding.right - width, y, width, height })) mark.setAttribute(k, v);
+    svg.node().append(mark);
+    return width;
+  }
+  const logoTop = padding.top - TOP_LOGO.rise;
+  const corner = logo && format.foot !== 'logo' ? { width: placeLogo(logo, null, logoTop, TOP_LOGO.height) + TOP_LOGO.gap, bottom: logoTop + TOP_LOGO.height } : null;
 
   // Chunks between ordinary spaces (words joined by a no-break space stay together), each with its width and size.
   function chunks(text, id, base) {
@@ -46,11 +56,11 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
 
   // A wrapped text from `top` (its capitals' top edge); returns its last baseline.
   function block(id, text, base, top) {
-    const rows = [];
+    const rows = [], room = corner && top < corner.bottom ? inner - corner.width : inner;
     const space = dv.measure(' ', base.size, base.family, base.weight);
     chunks(dv.typo(text), id, base).forEach(c => {
       const row = rows[rows.length - 1];
-      if (row && row.width + space + c.width <= inner) { row.text += ' ' + c.text; row.width += space + c.width; row.size = Math.max(row.size, c.size); }
+      if (row && row.width + space + c.width <= room) { row.text += ' ' + c.text; row.width += space + c.width; row.size = Math.max(row.size, c.size); }
       else rows.push({ ...c });
     });
     const el = element(id, base, padding.left, 'start');
@@ -89,23 +99,31 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
     y += inset.legend;
   }
 
-  // The foot: source at the right, credit before it, or the logo at the left.
-  const bottom = H - padding.bottom;
-  const foot = (id, text, right) => {
-    const base = { size: size(id, sizes.source), weight: 400, family: theme.font.body, color: theme.color.text.faint };
-    const el = element(id, base, right, 'end').attr('y', bottom).text(dv.typo(text));
+  // The foot: 'full' as in the A4 infographics (licence and web at the left, source at the right), 'logo' with the logo
+  // at the left, 'short' with credit and source only.
+  const bottom = H - padding.bottom, faint = theme.color.text.faint;
+  const foot = (id, text, x, anchor, { color = faint, weight = 400, fallback = sizes.source, y: at = bottom } = {}) => {
+    const base = { size: size(id, fallback), weight, family: theme.font.body, color };
+    const el = element(id, base, x, anchor).attr('y', at);
+    text.split('**').forEach((run, i) => run && el.append('tspan').attr('font-weight', i % 2 ? 700 : weight).text(dv.typo(run)));
     patchText(el.node(), styles, colorOf);
-    return { left: right - el.node().getComputedTextLength() - base.size * 1.2, height: CAP * base.size };
+    return { width: el.node().getComputedTextLength(), size: base.size, height: bottom - at + CAP * base.size };
   };
-  const source = foot('source', `${dv.t('source')}: ${texts.source}`, W - padding.right);
-  let footHeight = source.height;
-  if (format.logo) {
-    const logo = new DOMParser().parseFromString(dv.tokens.logo, 'image/svg+xml').documentElement;
-    const [, , lw, lh] = logo.getAttribute('viewBox').split(/[\s,]+/).map(Number);
-    for (const [k, v] of Object.entries({ x: padding.left, y: bottom - LOGO_HEIGHT, width: LOGO_HEIGHT * lw / lh, height: LOGO_HEIGHT })) logo.setAttribute(k, v);
-    svg.node().append(document.importNode(logo, true));
-    footHeight = Math.max(footHeight, LOGO_HEIGHT);
-  } else footHeight = Math.max(footHeight, foot('credit', dv.t('credit'), source.left).height);
+  let footHeight;
+  if (format.foot === 'full') {
+    const light = { color: colors.muted, weight: 300 }, [domain, ...path] = chart.web.split('/');
+    const web = foot('web', `více info na **${domain}**${path.map(p => `/${p}`).join('')}`, padding.left, 'start', light);
+    foot('source', `zdroj dat: ${texts.source}`, W - padding.right, 'end', light);
+    footHeight = foot('licence', 'LICENCE CC BY 4.0', padding.left, 'start', { color: '#818b98', weight: 300, fallback: sizes.licence, y: bottom - web.size * 1.42 }).height;
+  } else {
+    const source = foot('source', `${dv.t('source')}: ${texts.source}`, W - padding.right, 'end');
+    footHeight = source.height;
+    if (logo && format.foot === 'logo') {
+      const wide = new DOMParser().parseFromString(dv.tokens.logo, 'image/svg+xml').documentElement;
+      placeLogo(wide, padding.left, bottom - FOOT_LOGO, FOOT_LOGO);
+      footHeight = Math.max(footHeight, FOOT_LOGO);
+    } else if (!logo) foot('credit', dv.t('credit'), W - padding.right - source.width - source.size * 1.2, 'end');
+  }
 
   const box = {
     x: left, y,

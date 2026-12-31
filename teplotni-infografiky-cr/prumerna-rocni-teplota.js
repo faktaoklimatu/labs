@@ -141,6 +141,7 @@ export default {
   id: 'prumerna-rocni-teplota-cr',
   source: '../data/chmi-teplota',
   csv: 'teplota-cr.csv',
+  web: 'faktaoklimatu.cz/teplota-cr',
   parse: d => ({ year: +d.rok, value: +d.teplota, months: +d.mesicu, estimate: +d.mesicu < 12 }),
   years: data => data.map(d => ({ year: d.year, label: d.estimate ? `${d.year} (odhad)` : `${d.year}` })),
   defaultTo: data => data.filter(d => !d.estimate).pop().year,

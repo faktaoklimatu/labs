@@ -38,13 +38,13 @@ const RESOLUTIONS = [1, 2, 4];   // times the format's own PNG size
 // Spaces: from the edge (padding), under the title and subtitle (gaps), and the chart's area:
 // under its legend, below and beside it (chart).
 export const FORMATS = {
-  slide:  { label: '16:9', hint: 'prezentace', width: 960, height: 540, scale: 2, logo: false, narrow: false, pdf: [960, 540],
+  slide:  { label: '16:9', hint: 'prezentace', width: 960, height: 540, scale: 2, logo: false, foot: 'short', narrow: false, pdf: [960, 540],
     text: { title: 28, subtitle: 17, legend: 14, axis: 14, source: 12 },
     space: { padding: { top: 28, bottom: 24, left: 28, right: 28 }, gaps: { title: 18, subtitle: 20 }, chart: { legend: 24, bottom: 16, left: 0, right: 0 } } },
-  a4:     { label: 'A4', hint: 'tisk', width: 842, height: 595.3, scale: 3508 / 842, logo: false, narrow: false, pdf: [841.89, 595.28],
-    text: { title: 26, subtitle: 16, legend: 12, axis: 12, source: 10 },
-    space: { padding: { top: 33, bottom: 24, left: 37, right: 37 }, gaps: { title: 28, subtitle: 47 }, chart: { legend: 12, bottom: 62, left: 0, right: 0 } } },
-  social: { label: '3:4', hint: 'sociální sítě', width: 540, height: 720, scale: 2, logo: true, narrow: true, pdf: [540, 720],
+  a4:     { label: 'A4', hint: 'tisk', width: 842, height: 595.3, scale: 3508 / 842, logo: true, foot: 'full', narrow: false, pdf: [841.89, 595.28],
+    text: { title: 26, subtitle: 16, legend: 12, axis: 12, source: 10, licence: 7 },
+    space: { padding: { top: 33, bottom: 24, left: 37, right: 37 }, gaps: { title: 28, subtitle: 47 }, chart: { legend: 12, bottom: 50, left: 0, right: 0 } } },
+  social: { label: '3:4', hint: 'sociální sítě', width: 540, height: 720, scale: 2, logo: true, foot: 'logo', narrow: true, pdf: [540, 720],
     text: { title: 27, subtitle: 17, legend: 13, axis: 13, source: 12 },
     space: { padding: { top: 28, bottom: 24, left: 24, right: 24 }, gaps: { title: 18, subtitle: 20 }, chart: { legend: 24, bottom: 20, left: 0, right: 0 } } },
 };
@@ -75,6 +75,7 @@ const FORM = `
       <p class="cm-hint" data-years-note hidden></p>
     </fieldset>
     <label class="cm-check"><input type="checkbox" name="notes" checked> Poznámky a šipky</label>
+    <label class="cm-check"><input type="checkbox" name="logo"> Logo</label>
     <fieldset><legend class="ui">Rozlišení PNG</legend>
       <div class="cm-row cm-resolutions">${RESOLUTIONS.map(r => `<button type="button" data-resolution="${r}">${r}×</button>`).join('')}</div>
       <p class="ui cm-hint" data-size></p>
@@ -97,10 +98,11 @@ export async function chartmaker(root, chart) {
   const dev = new URLSearchParams(location.search).has('dev'), STORE = `cm-styles:${chart.id}`, MOVES = `cm-moves:${chart.id}`;
   const form = $('form'), field = form.elements, canvas = $('.cm-canvas'), stage = $('.cm-stage'), status = $('.cm-status');
 
-  let source, data;
+  let source, data, logo;
   try {
-    [source, data] = await Promise.all([
+    [source, data, logo] = await Promise.all([
       d3.json(`${chart.source}/zdroj.json`), d3.csv(`${chart.source}/${chart.csv}`, chart.parse),
+      d3.svg(new URL('logo.svg', import.meta.url).href), document.fonts.load('300 16px Roboto', 'aě'),
       ...['Roboto', 'Inter', '"Roboto Italic"', '"Inter Italic"'].flatMap(f => [`400 16px ${f}`, `700 16px ${f}`]).map(f => document.fonts.load(f, 'aě')),
     ]);
   } catch (e) {
@@ -109,7 +111,8 @@ export async function chartmaker(root, chart) {
   }
 
   const years = chart.years(data);
-  const state = { format: 'slide', from: years[0].year, to: chart.defaultTo(data), title: null, subtitle: null, notes: true, resolution: 1 };
+  const state = { format: 'slide', from: years[0].year, to: chart.defaultTo(data), title: null, subtitle: null, notes: true, logo: {}, resolution: 1 };
+  const showsLogo = () => state.logo[state.format] ?? FORMATS[state.format].logo;
   const view = () => chart.view(data, state.from, state.to);
   const colorOf = c => chart.cfg.colors[c] ?? c;
 
@@ -129,7 +132,7 @@ export async function chartmaker(root, chart) {
     try {
       drawn?.svg.remove();
       drawn = drawInfographic(canvas, {
-        chart, view: v, format: FORMATS[state.format], notes: state.notes, colorOf, styles: forFormat(styles, state.format), moves: moves[state.format] ?? {},
+        chart, view: v, format: FORMATS[state.format], notes: state.notes, logo: showsLogo() ? logo.documentElement : null, colorOf, styles: forFormat(styles, state.format), moves: moves[state.format] ?? {},
         texts: { title: state.title ?? v.title, subtitle: state.subtitle ?? v.subtitle, source: source.nazev },
       });
       status.textContent = '';
@@ -208,6 +211,7 @@ export async function chartmaker(root, chart) {
     root.querySelectorAll('[data-format]').forEach(b => b.setAttribute('aria-pressed', b.dataset.format === state.format));
     field.from.replaceChildren(...years.filter(y => y.year <= state.to - MIN_YEARS + 1).map(option));
     field.to.replaceChildren(...years.filter(y => y.year >= state.from + MIN_YEARS - 1).map(option));
+    field.logo.checked = showsLogo();
     field.from.value = state.from;
     field.to.value = state.to;
     for (const k of ['title', 'subtitle']) if (document.activeElement !== field[k]) field[k].value = state[k] ?? v[k];
@@ -237,6 +241,7 @@ export async function chartmaker(root, chart) {
   };
   for (const k of ['from', 'to']) field[k].onchange = () => { state[k] = +field[k].value; update(); };
   field.notes.onchange = () => { state.notes = field.notes.checked; update(); };
+  field.logo.onchange = () => { state.logo[state.format] = field.logo.checked; update(); };
   $('[data-reset]').onclick = () => { state.title = state.subtitle = null; update(); };
   form.onsubmit = e => e.preventDefault();
 
