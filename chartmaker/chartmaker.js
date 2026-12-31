@@ -16,6 +16,7 @@
 const JSPDF = 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';
 const SVG2PDF = 'https://cdn.jsdelivr.net/npm/svg2pdf.js@2.10.0/dist/svg2pdf.umd.min.js';
 const MIN_YEARS = 5;
+const RESOLUTIONS = [1, 2, 4];   // times the format's own PNG size
 const LOGO_SIZE = 18;   // dataviz takes the logo's height from the theme's title size; the title's own is in the CSS
 
 // px of the image, scale of the PNG, text sizes, and the PDF page in pt.
@@ -49,6 +50,10 @@ const FORM = `
       <p class="cm-hint" data-years-note hidden></p>
     </fieldset>
     <label class="cm-check"><input type="checkbox" name="notes" checked> Poznámky a šipky</label>
+    <fieldset><legend class="ui">Rozlišení PNG</legend>
+      <div class="cm-row cm-resolutions">${RESOLUTIONS.map(r => `<button type="button" data-resolution="${r}">${r}×</button>`).join('')}</div>
+      <p class="ui cm-hint" data-size></p>
+    </fieldset>
     <fieldset><legend class="ui">Stáhnout</legend>
       <div class="cm-row cm-downloads">${['png', 'svg', 'pdf', 'csv'].map(f => `<button type="button" data-download="${f}">${f.toUpperCase()}</button>`).join('')}</div>
     </fieldset>
@@ -74,7 +79,7 @@ export async function chartmaker(root, chart) {
   }
 
   const years = chart.years(data);
-  const state = { format: 'slide', from: years[0].year, to: chart.defaultTo(data), title: null, subtitle: null, notes: true };
+  const state = { format: 'slide', from: years[0].year, to: chart.defaultTo(data), title: null, subtitle: null, notes: true, resolution: 1 };
   const layout = {};
   const view = () => chart.view(data, state.from, state.to);
 
@@ -96,7 +101,7 @@ export async function chartmaker(root, chart) {
     });
     try {
       if (format === 'csv') return await dv.export(frame, { format, save: false });
-      return await dv.export.output(frame, state.format, { format, save: false });
+      return await dv.export.output(frame, state.format, { format, save: false, scale: f.scale * state.resolution });
     } finally {
       frame.remove();
       host.remove();
@@ -125,13 +130,15 @@ export async function chartmaker(root, chart) {
       if (url) URL.revokeObjectURL(url);
       img.src = url = URL.createObjectURL(blob);
       img.alt = view().alt;
-      const f = FORMATS[state.format];
-      status.textContent = `PNG ${Math.round(f.width * f.scale)} × ${Math.round(f.height * f.scale)} px`;
+      status.textContent = '';
     }).catch(e => { status.textContent = 'Graf se nepodařilo vykreslit.'; console.error(e); });
   }
 
   function sync() {
     const v = view(), option = y => new Option(y.label, y.year);
+    const f = FORMATS[state.format], px = side => Math.floor(side * f.scale * state.resolution);
+    $('[data-size]').textContent = `${px(f.width)} × ${px(f.height)} px`;
+    root.querySelectorAll('[data-resolution]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.resolution === state.resolution));
     root.querySelectorAll('[data-format]').forEach(b => b.setAttribute('aria-pressed', b.dataset.format === state.format));
     field.from.replaceChildren(...years.filter(y => y.year <= state.to - MIN_YEARS + 1).map(option));
     field.to.replaceChildren(...years.filter(y => y.year >= state.from + MIN_YEARS - 1).map(option));
@@ -151,6 +158,7 @@ export async function chartmaker(root, chart) {
     b.onclick = () => { state.format = key; update(); };
     return b;
   }));
+  root.querySelectorAll('[data-resolution]').forEach(b => b.onclick = () => { state.resolution = +b.dataset.resolution; sync(); });
   let typing;
   for (const k of ['title', 'subtitle']) field[k].oninput = () => {
     state[k] = field[k].value === view()[k] ? null : field[k].value;
@@ -169,7 +177,7 @@ export async function chartmaker(root, chart) {
       const blob = await exclusive(() => type === 'pdf' ? pdf() : file(type));
       const href = URL.createObjectURL(blob);
       const years = `${state.from}-${state.to}`;
-      Object.assign(document.createElement('a'), { href, download: `${[chart.id, years, type !== 'csv' && state.format].filter(Boolean).join('-')}.${type}` }).click();
+      Object.assign(document.createElement('a'), { href, download: `${[chart.id, years, type !== 'csv' && state.format, type === 'png' && state.resolution > 1 && `${state.resolution}x`].filter(Boolean).join('-')}.${type}` }).click();
       setTimeout(() => URL.revokeObjectURL(href), 1000);
     } catch (e) {
       status.textContent = 'Stažení se nepovedlo.';

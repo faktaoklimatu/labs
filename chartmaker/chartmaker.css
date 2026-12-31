@@ -22,7 +22,7 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm button[aria-pressed="true"] { background: #0050ae; border-color: #0050ae; color: #fff; }
 .cm :focus-visible { outline: 2px solid #1a88ff; outline-offset: 1px; }
 .cm-formats, .cm-row { display: flex; gap: 8px; }
-.cm-formats button, .cm-downloads button { flex: 1; }
+.cm-formats button, .cm-resolutions button, .cm-downloads button { flex: 1; }
 .cm-formats small { display: block; font-size: 10px; }
 .cm-hint { margin: 0; color: #53616e; }
 .cm-preview { position: sticky; top: 0; padding: 24px; text-align: center; }
