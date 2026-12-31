@@ -82,7 +82,7 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-kinds svg { flex: none; width: 36px; height: 24px; }
 .cm-kinds svg * { vector-effect: non-scaling-stroke; }
 .cm-size { display: flex; align-items: center; gap: 6px; }
-.cm-form input[type="number"], .cm-form input[type="text"] { width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid #c3ccd6; border-radius: 4px; background: #fff; color: inherit; font-size: 12px; }
+.cm-form input[type="number"] { width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid #c3ccd6; border-radius: 4px; background: #fff; color: inherit; font-size: 12px; }
 .cm-form input:invalid { border-color: #c8102e; }
 .cm-size input { flex: 1; }
 .cm-form .cm-primary { width: 100%; }

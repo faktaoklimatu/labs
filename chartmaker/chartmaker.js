@@ -3,8 +3,6 @@
  *   "Pokročilé úpravy" the look of the chart: colours, text styles, spaces, moved notes. Kept in the browser (edits.js),
  *                      for everybody once copied into the chart's file and FORMATS
  *
- * What it is made for, a slide, print, a post: uses.js.
- *
  * chartmaker(root, chart, { name })   name of the app, for the bar on top. Its start page with all charts: gallery.js
  *   chart: {
  *     id, name              id: also the file name and the address
@@ -13,9 +11,8 @@
  *     datasets              optional: [{ id, label, … }] to choose from, the first one is the default; rows carry its id as `dataset`
  *     years(data)           [{ year, label }] to choose from
  *     defaultTo(data)       the last year shown at first
- *     view(data, from, to, dataset)  → { title, subtitle, number, sentence, numberColor, points, values, alt, rows (for the CSV), … } everything that depends on the years.
- *                           The texts may hold values, see values.js. number, sentence: for a post with one big number, in the
- *                           chart's colour numberColor; points: for the column beside the chart, a paragraph on each line. Its web, if any, wins over the chart's
+ *     view(data, from, to, dataset)  → { title, subtitle, values, alt, rows (for the CSV), … } everything that depends on the years.
+ *                           title and subtitle may hold values, see values.js. Its web, if any, wins over the chart's
  *     web                   the page about it, for the foot of A4
  *     legend(view)          → [{ id, label, color, mark, part, parts }], marks of dataviz.legend.mark. parts: all it explains, when it is
  *                           more than its part; an item goes when all of them are hidden
@@ -87,14 +84,6 @@ FORMATS.custom = { ...structuredClone(FORMATS.slide), label: null, logo: true, l
 FORMATS.customTall = { ...structuredClone(FORMATS.social), label: null, like: 'social' };
 const ROW = { gap: 16, least: 200 };   // px between the pages of a carousel in a row, and of the narrowest page
 const HINTS = { svg: 'k dalším úpravám', pdf: 'k tisku', csv: 'data grafu' };
-// A slide with a column of text beside the chart, and a post with one big number instead of it.
-FORMATS['slide-text'] = structuredClone({ ...FORMATS.slide, texts: ['title', 'subtitle', 'points'],
-  text: { ...FORMATS.slide.text, points: 17 }, space: { ...FORMATS.slide.space, side: { width: 240, gap: 32 } } });
-FORMATS['social-number'] = structuredClone({ ...FORMATS.social, chart: false, texts: ['number', 'sentence'],
-  text: { ...FORMATS.social.text, number: 130, sentence: 25 }, space: { ...FORMATS.social.space, gaps: { number: 48 } } });
-const TEXTS = ['title', 'subtitle', 'number', 'sentence', 'points'];   // what the user can write, each format has some of them
-const textsOf = format => FORMATS[format].texts ?? ['title', 'subtitle'];
-const charted = format => FORMATS[format].chart !== false;
 const isCustom = format => format.startsWith('custom');
 
 const scripts = {};
@@ -131,9 +120,6 @@ const page = chart => `
     ${section('Obsah', `
       <label>Nadpis <textarea name="title" rows="2"></textarea></label>
       <label>Podnadpis <textarea name="subtitle" rows="3"></textarea></label>
-      <label>Číslo <input type="text" name="number"></label>
-      <label>Věta <textarea name="sentence" rows="3"></textarea></label>
-      <label>Text vedle grafu (řádek = odstavec) <textarea name="points" rows="7"></textarea></label>
       <details class="cm-inside" data-section="Hodnoty do textu"${isOpen('Hodnoty do textu', false) ? ' open' : ''}><summary>Hodnoty do textu</summary>
         <div class="cm-values"></div>
         <p class="cm-hint">Kliknutím hodnotu zkopírujete, pak ji vložte do textu. Při změně období se sama přepočítá.</p></details>
@@ -187,7 +173,7 @@ export async function chartmaker(root, chart, { name }) {
   let dataset, years;
   const useDataset = id => { ({ dataset, data, years } = pick(chart, all, id)); };
   useDataset();
-  const state = { format: 'slide', carousel: false, page: 0, row: false, from: years[0].year, to: chart.defaultTo(data), ...Object.fromEntries(TEXTS.map(k => [k, null])), notes: true, logo: {}, resolution: 1, animated: false, size: [1080, 1080], duration: 8, hold: 3 };
+  const state = { format: 'slide', carousel: false, page: 0, row: false, from: years[0].year, to: chart.defaultTo(data), title: null, subtitle: null, notes: true, logo: {}, resolution: 1, animated: false, size: [1080, 1080], duration: 8, hold: 3 };
   const showsLogo = () => state.logo[state.format] ?? FORMATS[state.format].logo;
   const view = () => chart.view(data, state.from, state.to, dataset);
   const viewNow = () => (isCustom(state.format) ? 'custom' : state.carousel ? 'carousel' : state.format);
@@ -208,11 +194,11 @@ export async function chartmaker(root, chart, { name }) {
     try {
       drawn?.svg.remove();
       const draw = (parent, page) => drawInfographic(parent, {
-        chart, view: { ...v, alt: `${v.alt} ${text(charted(state.format) ? 'subtitle' : 'sentence', v)}` }, format: FORMATS[state.format], notes: state.notes, hidden: edits.hidden, page, logo: showsLogo() ? (FORMATS[state.format].foot === 'symbol' ? symbol : logo).documentElement : null,
+        chart, view: { ...v, alt: `${v.alt} ${text('subtitle', v)}` }, format: FORMATS[state.format], notes: state.notes, hidden: edits.hidden, page, logo: showsLogo() ? (FORMATS[state.format].foot === 'symbol' ? symbol : logo).documentElement : null,
         colorOf, styles: forFormat(edits.styles, state.format), moves: edits.moves[state.format] ?? {},
-        texts: { ...Object.fromEntries(textsOf(state.format).map(k => [k, text(k, v)])), source: source.nazev },
+        texts: { title: text('title', v), subtitle: text('subtitle', v), source: source.nazev },
       });
-      drawn = draw(canvas, state.carousel ? chart.carousel[state.page] : { chart: charted(state.format) });
+      drawn = draw(canvas, state.carousel ? chart.carousel[state.page] : {});
       // All pages in a row: the current one is the live infographic, the others are pictures of theirs around it.
       stage.querySelectorAll('.cm-other').forEach(el => el.remove());
       if (inRow()) chart.carousel.forEach((page, i) => {
@@ -375,15 +361,10 @@ export async function chartmaker(root, chart, { name }) {
     field.logo.checked = showsLogo();
     field.from.value = state.from;
     field.to.value = state.to;
-    const shown = textsOf(state.format);
-    for (const k of TEXTS) {
-      field[k].closest('label').hidden = !shown.includes(k);
-      if (document.activeElement !== field[k]) field[k].value = state[k] ?? v[k];
-    }
-    field.notes.closest('label').hidden = $('.cm-animation').hidden = !charted(state.format);
-    const texts = shown.map(k => state[k] ?? v[k]), lost = [...new Set(texts.flatMap(t => unfilled(t, v.values)))];
+    for (const k of ['title', 'subtitle']) if (document.activeElement !== field[k]) field[k].value = state[k] ?? v[k];
+    const texts = ['title', 'subtitle'].map(k => state[k] ?? v[k]), lost = [...new Set(texts.flatMap(t => unfilled(t, v.values)))];
     const hint = lost.length ? `Pro toto období není hodnota ${lost.join(', ')}. V obrázku zůstane takto napsaná.`
-      : shown.map(k => state[k]).some(t => t && hasOwnNumbers(t)) ? 'Čísla napsaná ručně se po změně období nepřepočítají.' : '';
+      : [state.title, state.subtitle].some(t => t && hasOwnNumbers(t)) ? 'Čísla napsaná ručně se po změně období nepřepočítají.' : '';
     $('[data-text-hint]').textContent = hint;
     $('[data-text-hint]').hidden = !hint;
     $('.cm-values').replaceChildren(...v.values.map(({ key, label, value }) => {
@@ -392,7 +373,7 @@ export async function chartmaker(root, chart, { name }) {
       b.append(`{${key}}`, Object.assign(document.createElement('b'), { textContent: value ?? '–' }));
       return b;
     }));
-    $('[data-reset]').hidden = shown.every(k => state[k] === null);
+    $('[data-reset]').hidden = state.title === null && state.subtitle === null;
     $('[data-years-note]').textContent = v.yearsNote ?? '';
     $('[data-years-note]').hidden = !v.yearsNote;
   }
@@ -402,7 +383,7 @@ export async function chartmaker(root, chart, { name }) {
     state.carousel = kind === 'carousel';   // its pages are in the 3:4 format, with its edits
     state.page = 0;
     if (kind === 'custom') resize(); else state.format = state.carousel ? 'social' : kind;
-    if (state.animated && !charted(state.format)) $('[data-animate]').click(); else update();   // nothing to animate
+    update();
   }
   const isMissing = kind => kind === 'carousel' && !chart.carousel, lastOf = {};   // the kind last used in each place
   for (const { label, kinds } of PLACES) {
@@ -454,7 +435,7 @@ export async function chartmaker(root, chart, { name }) {
     Object.assign($('.cm-download').style, { left: `${at.left}px`, top: `${at.bottom + 4}px`, width: `${at.width}px` });
   };
   root.querySelectorAll('[data-resolution]').forEach(b => b.onclick = () => { state.resolution = +b.dataset.resolution; sync(); });
-  for (const k of TEXTS) field[k].oninput = () => {
+  for (const k of ['title', 'subtitle']) field[k].oninput = () => {
     state[k] = field[k].value === view()[k] ? null : field[k].value;
     clearTimeout(typing);
     typing = setTimeout(update, 200);
@@ -479,7 +460,7 @@ export async function chartmaker(root, chart, { name }) {
     shown.textContent = 'zkopírováno ✓';
     setTimeout(() => { shown.textContent = value; }, 1200);
   };
-  $('[data-reset]').onclick = () => { document.activeElement?.blur(); textsOf(state.format).forEach(k => { state[k] = null; }); update(); };
+  $('[data-reset]').onclick = () => { document.activeElement?.blur(); state.title = state.subtitle = null; update(); };
   form.onsubmit = e => e.preventDefault();
 
   function fileName(type, ...details) {
@@ -547,11 +528,11 @@ export async function chartmaker(root, chart, { name }) {
     render();
   };
   const panel = editPanel($('.cm-panel'), {
-    chart, edits, charted, redraw: render, revert,
+    chart, edits, redraw: render, revert,
     pick: part => editor.pick(part),
     areas: on => { areasShown = on; showAreas(); },
     async copy(button) {
-      const texts = Object.fromEntries(TEXTS.filter(k => state[k] !== null).map(k => [k, state[k]]));
+      const texts = Object.fromEntries(['title', 'subtitle'].filter(k => state[k] !== null).map(k => [k, state[k]]));
       await navigator.clipboard.writeText(JSON.stringify({ ...edits.changes(), ...texts }, null, 2));
       const label = button.textContent;
       button.textContent = 'Zkopírováno ✓';

@@ -49,20 +49,12 @@ function view(data, from, to, { kde, mesto, web }) {
   const of = kind => all => all.map(d => ({ year: d.year, value: d[kind] }));
   const average = Object.fromEntries(KINDS.map(k => [k, rollingAverage(of(k)(data))]));
   const trend = Object.fromEntries(KINDS.map(k => [k, linearTrend(of(k)(rows))]));
-  const known = trend.ice, expected = known && trend.ice.slope < 0 && trend.tropical.slope > 0, more = known && trend.tropical.change > 0;
-  const plus = kind => (trend[kind].slope > 0 ? '+' : '');
+  const known = trend.ice, expected = known && trend.ice.slope < 0 && trend.tropical.slope > 0;
   return {
     data: rows, average, trend: known ? trend : null, last, web,
     title: `Tropické a ledové dny ${kde}`,
     subtitle: expected ? `Klimatická změna se ${mesto} projevuje růstem počtu tropických dní a úbytkem ledových dní.`
       : 'Počty tropických a ledových dní v letech {od}–{do}',
-    number: more ? '+{zmena-tropickych}' : '{tropicke-posledni-rok}', numberColor: 'tropical',
-    sentence: more ? `O tolik tropických dní za rok přibylo ${kde} mezi lety {od} a {do}.` : `Tolik tropických dní bylo ${kde} v roce {do}.`,
-    points: [
-      known && `Tropické dny podle trendu: ${plus('tropical')}{tropicke-za-dekadu} za 10 let.`,
-      known && `Ledové dny podle trendu: ${plus('ice')}{ledove-za-dekadu} za 10 let.`,
-      'V roce {do} bylo tropických dní {tropicke-posledni-rok}, ledových {ledove-posledni-rok}.',
-    ].filter(Boolean).join('\n'),
     values: [
       { key: 'zmena-tropickych', label: 'Změna počtu tropických dní podle trendu', value: known && fmt(trend.tropical.change) },
       { key: 'zmena-ledovych', label: 'Změna počtu ledových dní podle trendu', value: known && fmt(trend.ice.change) },

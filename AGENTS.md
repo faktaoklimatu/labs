@@ -13,8 +13,6 @@
 - `chartmaker/` is shared: texts, preview, formats, downloads, advanced edits. It knows nothing about any one chart.
 - Two layers of use. Always there: what colleagues need for one download. "Pokročilé úpravy": the look of the chart. New controls go to the second layer unless most people need them.
 - Sections of the left sidebar: Zobrazení (views of the chart and their download), Data, Obsah. Each is closed, open, or open in full: + and − open and close it, the dots next to them add what is needed less often.
-- What an infographic is for (`uses.js`): first the place (Prezentace, Tisk, Sítě, Vlastní), then the kind. A kind is an entry of `FORMATS`: size, layout, and which texts it shows (`texts`). A new one: its format, its entry in `PLACES` and its small picture; `draw` of the charts stays as it is.
-- A chart app has texts for all of them: `title`, `subtitle`, `number` with `sentence` (Velké číslo) and `points` (Graf s textem, a paragraph on each line), all from `view()`.
 - A chart is one file in its app (examples: `teplotni-infografiky-cr/prumerna-rocni-teplota.js`, `tropicke-a-ledove-dny.js`). What it must export is described at the top of `chartmaker/chartmaker.js`. Add it to `charts` in the app's `index.html`: the app's start page shows all of them (`gallery.js`), `?graf=<id>` opens one.
 - Every note in a chart has an `id` and an `at`, and is drawn with `annotate`, so it can be moved by hand.
 - A chart names its colours once, in `cfg.colors`; everything else refers to them by name. `text`, `muted`, `axis` and `grid` are in every chart (`UNIVERSAL` in `panel.js`), the others need a name in `colorNames`.
@@ -26,7 +24,7 @@
 - Optional: `legendAt: 'corner'`, a legend over the chart's top right corner instead of above it (`draw` gets its size and keeps the marks clear of it), `carousel`, the pages of the 3:4 carousel (without it the view is greyed out), and `datasets`, to choose from in Data.
 - Spaces inside the chart are the chart's `spaces`, never numbers in `draw`; `draw` returns them as boxes, so they can be dragged (`space-editor.js`).
 - Numbers in the default title and subtitle are values, `{narust-teploty}`, listed in `view().values`; null when the chart has none for the chosen years.
-- "Kopírovat úpravy" gives JSON with only what was changed. `cfg`, `styles`, `moves`, `hidden` and the texts belong in the chart's file, `slide`, `slide-text`, `a4`, `social`, `social-number`, `custom` and `customTall` (custom size, portrait) in the chart's `space`, or in the `space` of `FORMATS` when they are meant for all charts, except `inner.*`: those belong in the chart's `spaces`.
+- "Kopírovat úpravy" gives JSON with only what was changed. `cfg`, `styles`, `moves`, `hidden`, `title` and `subtitle` belong in the chart's file, `slide`, `a4`, `social`, `custom` and `customTall` (custom size, portrait) in the chart's `space`, or in the `space` of `FORMATS` when they are meant for all charts, except `inner.*`: those belong in the chart's `spaces`.
 
 ## Data
 
