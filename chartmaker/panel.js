@@ -3,12 +3,15 @@
  * editPanel(root, { chart, edits, redraw, pick, areas, copy, revert }) → { show(selection, format) }
  *   selection  { id, part } from text-editor.js, or null
  *   pick(part or null), areas(on), copy(button), revert()   what its buttons do
+ * SPACES: { group: { path: label } } of the spaces every infographic has; a chart adds its own (chart.spaces) as inner.*
  */
+import { isOpen } from './sections.js';
+
 const TEXTS = {
   title: 'Nadpis', subtitle: 'Podnadpis', legend: 'Legenda', note: 'Poznámka', 'axis-x': 'Popisky osy X', 'axis-y': 'Popisky osy Y',
   source: 'Zdroj dat', credit: 'Autor grafiky', licence: 'Licence', web: 'Odkaz na web',
 };
-const SPACES = {
+export const SPACES = {
   'Okraje': { 'padding.top': 'nahoře', 'padding.bottom': 'dole', 'padding.left': 'vlevo', 'padding.right': 'vpravo' },
   'Mezery': { 'gaps.title': 'pod nadpisem', 'gaps.subtitle': 'pod podnadpisem', 'chart.legend': 'pod legendou', 'chart.bottom': 'pod grafem' },
   'Odsazení grafu': { 'chart.left': 'vlevo', 'chart.right': 'vpravo' },
@@ -78,7 +81,11 @@ export function editPanel(root, { chart, edits, redraw, pick, areas, copy, rever
     return number(label, { get, set, min: -2000, step: 1, changed: () => get() !== 0, reset: () => set(0) });
   }
 
-  const section = (title, ...children) => html('section', '', html('h2', '', title), ...children);
+  function section(title, ...children) {
+    const details = Object.assign(html('details', 'cm-section', html('summary', '', title), ...children), { open: isOpen(title) });
+    details.dataset.section = title;
+    return details;
+  }
   const partFields = name => {
     const part = chart.parts[name];
     return [...part.colors.map(c => color(c, part.colors.length === 1 ? 'barva' : undefined)), ...Object.entries(part.fields).map(([key, label]) => look(`${name}.${key}`, label))];
@@ -95,13 +102,19 @@ export function editPanel(root, { chart, edits, redraw, pick, areas, copy, rever
     }));
     const copyButton = button('Kopírovat úpravy', () => copy(copyButton)), revertButton = button('Vrátit vše', revert);
     copyButton.dataset.copy = revertButton.dataset.revert = '';
+    const spacesButton = button('Vrátit rozestupy', () => { edits.resetAll(format); redraw(); });
+    spacesButton.dataset.resetSpaces = '';
+    syncers.push(() => { spacesButton.disabled = !edits.changedIn(format); });
+    const groups = { ...SPACES, 'Uvnitř grafu': Object.fromEntries(Object.entries(chart.spaces).map(([key, s]) => [`inner.${key}`, s.label])) };
     syncers.push(() => { copyButton.disabled = revertButton.disabled = !edits.any(); });
     return [
       html('p', 'cm-hint', 'Klikněte v grafu na text, čáru nebo poznámku. Upravíte jen to, co jste vybrali.'),
       section('Prvky grafu', list),
       section('Barvy', ...Object.keys(chart.cfg.colors).map(c => color(c))),
-      section('Rozestupy', html('label', 'cm-check', shown, 'Ukázat v grafu'),
-        ...Object.entries(SPACES).flatMap(([title, all]) => [html('h3', '', title), html('div', title === 'Mezery' ? '' : 'cm-pairs', ...Object.entries(all).map(([path, label]) => space(format, path, label)))])),
+      section('Rozestupy', html('label', 'cm-check', shown, 'Upravit myší v grafu'),
+        html('p', 'cm-hint', 'Táhněte barevnou plochu. S klávesou Alt změníte i protější stranu, dvojklik vrátí původní hodnotu.'),
+        ...Object.entries(groups).flatMap(([title, all]) => [html('h3', '', title), html('div', title === 'Okraje' || title === 'Odsazení grafu' ? 'cm-pairs' : '', ...Object.entries(all).map(([path, label]) => space(format, path, label)))]),
+        html('div', 'cm-row', spacesButton)),
       section('Uložit natrvalo', html('p', 'cm-hint', 'Úpravy vidíte jen vy v tomto prohlížeči. Zkopírujte je a předejte AI, zapíše je do grafu pro všechny.'), html('div', 'cm-row', copyButton, revertButton)),
     ];
   }
@@ -115,8 +128,10 @@ export function editPanel(root, { chart, edits, redraw, pick, areas, copy, rever
     }
     if (SPACE_OF[kind]) out.push(section('Mezera', ...Object.entries(SPACE_OF[kind]).map(([path, label]) => space(format, path, label))));
     if (part && chart.parts[part]) out.push(section(id ? chart.parts[part].label : 'Vzhled', ...partFields(part)));
-    const close = button('Zpět', () => pick(null), 'cm-close');
-    return [html('div', 'cm-picked', html('h2', '', id ? TEXTS[kind] ?? 'Text' : chart.parts[part].label), close), ...out];
+    const back = button('←', () => pick(null), 'cm-close');
+    back.title = 'Zpět';
+    back.setAttribute('aria-label', 'Zpět');
+    return [html('div', 'cm-picked', back, html('h2', '', id ? TEXTS[kind] ?? 'Text' : chart.parts[part].label)), ...out];
   }
 
   return {

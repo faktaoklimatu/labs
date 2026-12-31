@@ -3,14 +3,14 @@
  * drawInfographic(parent, { chart, view, format, texts: { title, subtitle, source }, styles, moves, colorOf, notes, logo }) → { svg, areas }
  *   logo     the two-line logo as an <svg>, or null for none
  *   format   an entry of FORMATS: size, text sizes, spaces
- *   areas    the spaces as boxes [{ kind: 'padding' | 'gap' | 'chart', label, x, y, w, h }], for showing them
+ *   areas    the spaces as boxes, see space-editor.js; kind: 'padding' | 'gap' | 'chart' | 'inner'
  * Every text carries data-text, the id its styles refer to.
  */
 import { annotate } from './note-mover.js';
 import { italicFamily, patchText, wholeSize, wordStyles, countWords } from './text-styles.js';
 
 const LINE = 1.25, CAP = 0.73;   // line height and cap height, in em
-const FOOT_LOGO = 27, TOP_LOGO = { height: 30, rise: 6, gap: 24 };   // the top one stands a little above the title's capitals
+const LOGO = { height: 30, rise: 6, gap: 24 };   // it stands a little above the title's capitals
 const LEGEND = { gap: 6, item: 18, row: 1.7 };
 
 export function drawInfographic(parent, { chart, view, format, texts, styles, moves, colorOf, notes, logo }) {
@@ -24,14 +24,15 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   const areas = [];
   const inner = W - padding.left - padding.right;
 
-  function placeLogo(source, x, y, height) {
-    const mark = document.importNode(source, true), [, , w, h] = mark.getAttribute('viewBox').split(/[\s,]+/).map(Number), width = height * w / h;
-    for (const [k, v] of Object.entries({ x: x ?? W - padding.right - width, y, width, height })) mark.setAttribute(k, v);
+  // The logo in the top right corner; the title keeps clear of it.
+  let corner = null;
+  if (logo) {
+    const mark = document.importNode(logo, true), [, , w, h] = mark.getAttribute('viewBox').split(/[\s,]+/).map(Number);
+    const width = LOGO.height * w / h, y = padding.top - LOGO.rise;
+    for (const [k, v] of Object.entries({ x: W - padding.right - width, y, width, height: LOGO.height })) mark.setAttribute(k, v);
     svg.node().append(mark);
-    return width;
+    corner = { width: width + LOGO.gap, bottom: y + LOGO.height };
   }
-  const logoTop = padding.top - TOP_LOGO.rise;
-  const corner = logo && format.foot !== 'logo' ? { width: placeLogo(logo, null, logoTop, TOP_LOGO.height) + TOP_LOGO.gap, bottom: logoTop + TOP_LOGO.height } : null;
 
   // Chunks between ordinary spaces (words joined by a no-break space stay together), each with its width and size.
   function chunks(text, id, base) {
@@ -73,11 +74,11 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   }
 
   let y = padding.top;
-  const gap = (kind, label, h) => { areas.push({ kind, label, x: padding.left, y, w: inner, h }); y += h; };
+  const gap = (path, h) => { areas.push({ kind: 'gap', path, x: padding.left, y, w: inner, h, axis: 'y', sign: 1 }); y += h; };
   const title = { size: size('title', sizes.title), weight: 700, family: theme.font.title, color: colors.text };
   const subtitle = { size: size('subtitle', sizes.subtitle), weight: 400, family: theme.font.body, color: colors.muted };
-  if (texts.title.trim()) { y = block('title', texts.title, title, y); gap('gap', 'pod nadpisem', gaps.title); }
-  if (texts.subtitle.trim()) { y = block('subtitle', texts.subtitle, subtitle, y); gap('gap', 'pod podnadpisem', gaps.subtitle); }
+  if (texts.title.trim()) { y = block('title', texts.title, title, y); gap('gaps.title', gaps.title); }
+  if (texts.subtitle.trim()) { y = block('subtitle', texts.subtitle, subtitle, y); gap('gaps.subtitle', gaps.subtitle); }
 
   // The chart's area: the legend on top, the chart under it.
   const left = padding.left + inset.left, right = W - padding.right - inset.right, areaTop = y;
@@ -95,12 +96,12 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
       x += w + LEGEND.item;
     });
     y += CAP * row;
-    areas.push({ kind: 'gap', label: 'pod legendou', x: left, y, w: right - left, h: inset.legend });
+    areas.push({ kind: 'gap', path: 'chart.legend', x: left, y, w: right - left, h: inset.legend, axis: 'y', sign: 1 });
     y += inset.legend;
   }
 
-  // The foot: 'full' as in the A4 infographics (licence and web at the left, source at the right), 'logo' with the logo
-  // at the left, 'short' with credit and source only.
+  // The foot: 'full' as in the A4 infographics (licence and web at the left, source at the right), 'short' with the source,
+  // and the credit when there is no logo.
   const bottom = H - padding.bottom, faint = theme.color.text.faint;
   const foot = (id, text, x, anchor, { color = faint, weight = 400, fallback = sizes.source, y: at = bottom } = {}) => {
     const base = { size: size(id, fallback), weight, family: theme.font.body, color };
@@ -118,11 +119,7 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   } else {
     const source = foot('source', `${dv.t('source')}: ${texts.source}`, W - padding.right, 'end');
     footHeight = source.height;
-    if (logo && format.foot === 'logo') {
-      const wide = new DOMParser().parseFromString(dv.tokens.logo, 'image/svg+xml').documentElement;
-      placeLogo(wide, padding.left, bottom - FOOT_LOGO, FOOT_LOGO);
-      footHeight = Math.max(footHeight, FOOT_LOGO);
-    } else if (!logo) foot('credit', dv.t('credit'), W - padding.right - source.width - source.size * 1.2, 'end');
+    if (!logo) foot('credit', dv.t('credit'), W - padding.right - source.width - source.size * 1.2, 'end');
   }
 
   const box = {
@@ -130,8 +127,8 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
     w: Math.max(120, right - left), h: Math.max(100, bottom - footHeight - inset.bottom - y),
   };
   const plot = svg.append('g');
-  chart.draw(plot.node(), view, {
-    width: box.w, height: box.h, theme, notes, size, narrow: format.narrow, sizes,
+  const inside = chart.draw(plot.node(), view, {
+    width: box.w, height: box.h, theme, space: format.space.inner, notes, size, narrow: format.narrow, sizes,
     annotate: (g, list, place) => annotate(g, list, place, moves, theme),
   });
   plot.selectChild('svg').attr('x', box.x).attr('y', box.y).attr('width', box.w).attr('height', box.h).attr('overflow', 'visible');
@@ -146,15 +143,17 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   new Set(svg.selectAll('tspan[font-family*=" Italic"]').nodes().map(n => n.getAttribute('font-family')))
     .forEach(family => svg.append('text').attr('font-family', family));
 
+  const whole = { y: areaTop, h: box.y + box.h - areaTop, axis: 'x' }, side = { y: padding.top, h: bottom - padding.top, axis: 'x' };
   areas.push(
-    { kind: 'gap', label: 'pod grafem', x: padding.left, y: box.y + box.h, w: inner, h: inset.bottom },
-    { kind: 'gap', label: '', x: padding.left, y: areaTop, w: inset.left, h: box.y + box.h - areaTop },
-    { kind: 'gap', label: '', x: right, y: areaTop, w: inset.right, h: box.y + box.h - areaTop },
-    { kind: 'padding', label: '', x: 0, y: 0, w: W, h: padding.top },
-    { kind: 'padding', label: '', x: 0, y: bottom, w: W, h: padding.bottom },
-    { kind: 'padding', label: '', x: 0, y: padding.top, w: padding.left, h: bottom - padding.top },
-    { kind: 'padding', label: '', x: W - padding.right, y: padding.top, w: padding.right, h: bottom - padding.top },
-    { kind: 'chart', label: 'plocha grafu', x: left, y: areaTop, w: right - left, h: box.y + box.h - areaTop },
+    { kind: 'chart', x: left, y: areaTop, w: right - left, h: whole.h },
+    { kind: 'gap', path: 'chart.bottom', x: padding.left, y: box.y + box.h, w: inner, h: inset.bottom, axis: 'y', sign: -1 },
+    { kind: 'gap', path: 'chart.left', ...whole, x: padding.left, w: inset.left, sign: 1 },
+    { kind: 'gap', path: 'chart.right', ...whole, x: right, w: inset.right, sign: -1 },
+    { kind: 'padding', path: 'padding.top', x: 0, y: 0, w: W, h: padding.top, axis: 'y', sign: 1 },
+    { kind: 'padding', path: 'padding.bottom', x: 0, y: bottom, w: W, h: padding.bottom, axis: 'y', sign: -1 },
+    { kind: 'padding', path: 'padding.left', ...side, x: 0, w: padding.left, sign: 1 },
+    { kind: 'padding', path: 'padding.right', ...side, x: W - padding.right, w: padding.right, sign: -1 },
+    ...inside.map(a => ({ kind: 'inner', ...a, x: box.x + a.x, y: box.y + a.y })),
   );
-  return { svg: svg.node(), areas: areas.filter(a => a.w > 0 && a.h > 0) };
+  return { svg: svg.node(), areas };
 }

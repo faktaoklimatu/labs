@@ -13,13 +13,15 @@
  *     view(data, from, to)  → { title, subtitle, values, alt, rows (for the CSV), … } everything that depends on the years.
  *                           title and subtitle may hold values, see values.js
  *     legend(view)          → [{ id, label, color, mark, part }], marks of dataviz.legend.mark
- *     draw(plot, view, { width, height, theme, notes, narrow, size, sizes, annotate })
- *                           appends one <svg> of width × height. sizes: the format's text sizes;
+ *     draw(plot, view, { width, height, theme, space, notes, narrow, size, sizes, annotate }) → areas
+ *                           appends one <svg> of width × height, returns its spaces as boxes (space-editor.js, in its own px).
+ *                           space: { key of spaces: px }; sizes: the format's text sizes;
  *                           size(id, px): a text's size after the user's changes; annotate(g, list, place): dataviz.annotations,
  *                           each note with an id and `at`, moved where the user put it. Marks carry data-part
  *     cfg                   look values. cfg.colors: the chart's colours by name (text: the title, muted: subtitle, legend and axes)
  *     colorNames            what the colours are called
  *     parts                 { name: { label, colors, fields: { key of cfg[name]: label } } } what can be picked in the chart
+ *     spaces                { key: { label, own, [format] } } spaces inside the chart, px: own, or the format's
  *     styles                styles of single texts, see text-styles.js
  *     moves                 { format: { note id: move } }, see note-mover.js
  *   }
@@ -27,7 +29,9 @@
 import { openEdits } from './edits.js';
 import { drawInfographic } from './infographic.js';
 import { noteMover } from './note-mover.js';
-import { editPanel } from './panel.js';
+import { SPACES, editPanel } from './panel.js';
+import { isOpen, rememberSections } from './sections.js';
+import { spaceEditor } from './space-editor.js';
 import { textEditor } from './text-editor.js';
 import { addPatch, forFormat } from './text-styles.js';
 import { fill, hasOwnNumbers, unfilled } from './values.js';
@@ -48,7 +52,7 @@ export const FORMATS = {
   a4:     { label: 'A4', hint: 'tisk', width: 842, height: 595.3, scale: 3508 / 842, logo: true, foot: 'full', narrow: false, pdf: [841.89, 595.28],
     text: { title: 26, subtitle: 16, legend: 12, axis: 12, source: 10, licence: 7 },
     space: { padding: { top: 33, bottom: 24, left: 37, right: 37 }, gaps: { title: 28, subtitle: 47 }, chart: { legend: 12, bottom: 50, left: 0, right: 0 } } },
-  social: { label: '3:4', hint: 'sociální sítě', width: 540, height: 720, scale: 2, logo: true, foot: 'logo', narrow: true, pdf: [540, 720],
+  social: { label: '3:4', hint: 'sociální sítě', width: 540, height: 720, scale: 2, logo: true, foot: 'short', narrow: true, pdf: [540, 720],
     text: { title: 27, subtitle: 17, legend: 13, axis: 13, source: 12 },
     space: { padding: { top: 28, bottom: 24, left: 24, right: 24 }, gaps: { title: 18, subtitle: 20 }, chart: { legend: 24, bottom: 20, left: 0, right: 0 } } },
 };
@@ -59,41 +63,35 @@ const loadScript = src => scripts[src] ??= new Promise((resolve, reject) => {
   }));
 });
 
-const DOWNLOADS = { svg: 'k dalším úpravám', pdf: 'k tisku', csv: 'data grafu' };
-const PAGE = `
+const section = (title, content, open) => `<details class="cm-section" data-section="${title}"${isOpen(title, open) ? ' open' : ''}><summary>${title}</summary>${content}</details>`;
+const page = () => `
   <header class="cm-bar ui">
     <div class="cm-name"><a href="../">Labs</a><h1></h1></div>
-    <div class="cm-formats" role="group" aria-label="Formát"></div>
     <div class="cm-actions">
       <span class="cm-changed" hidden>Upraveno <button type="button" data-revert>vrátit</button></span>
       <button type="button" class="cm-switch" role="switch" aria-checked="false" data-advanced>Pokročilé úpravy</button>
-      <button type="button" class="cm-primary" popovertarget="cm-download">Stáhnout</button>
-    </div>
-    <div id="cm-download" class="cm-download" popover>
-      <button type="button" class="cm-primary" data-download="png">PNG <small data-size></small></button>
-      <div class="cm-segments" role="group" aria-label="Rozlišení PNG">${RESOLUTIONS.map(r => `<button type="button" data-resolution="${r}">${r}×</button>`).join('')}</div>
-      ${Object.entries(DOWNLOADS).map(([type, hint]) => `<button type="button" data-download="${type}">${type.toUpperCase()} <small>${hint}</small></button>`).join('')}
     </div>
   </header>
-  <form class="cm-form" autocomplete="off">
-    <fieldset><legend class="ui">Texty</legend>
+  <form class="cm-form ui" autocomplete="off">
+    ${section('Formát', '<div class="cm-formats" role="group" aria-label="Formát"></div>')}
+    ${section('Stáhnout', `
+      <button type="button" class="cm-primary" data-download="png">PNG <small data-size></small></button>
+      <div class="cm-segments" role="group" aria-label="Rozlišení PNG">${RESOLUTIONS.map(r => `<button type="button" data-resolution="${r}">${r}×</button>`).join('')}</div>
+      <div class="cm-row cm-downloads">${['svg', 'pdf', 'csv'].map(f => `<button type="button" data-download="${f}">${f.toUpperCase()}</button>`).join('')}</div>`)}
+    ${section('Texty', `
       <label>Nadpis <textarea name="title" rows="2"></textarea></label>
       <label>Podnadpis <textarea name="subtitle" rows="3"></textarea></label>
       <p class="cm-hint" data-text-hint hidden></p>
-      <button type="button" class="cm-link" data-reset hidden>Vrátit výchozí texty</button>
-    </fieldset>
-    <fieldset><legend class="ui">Hodnoty do textu</legend>
+      <button type="button" class="cm-link" data-reset hidden>Vrátit výchozí texty</button>`)}
+    ${section('Hodnoty do textu', `
       <div class="cm-values"></div>
-      <p class="cm-hint">Kliknutím vložíte hodnotu do textu. Při změně období se sama přepočítá.</p>
-    </fieldset>
-    <fieldset><legend class="ui">Období</legend>
+      <p class="cm-hint">Kliknutím hodnotu zkopírujete, pak ji vložte do textu. Při změně období se sama přepočítá.</p>`, false)}
+    ${section('Období', `
       <div class="cm-row"><label>Od <select name="from"></select></label><label>Do <select name="to"></select></label></div>
-      <p class="cm-hint" data-years-note hidden></p>
-    </fieldset>
-    <fieldset><legend class="ui">Zobrazit</legend>
+      <p class="cm-hint" data-years-note hidden></p>`)}
+    ${section('Zobrazit', `
       <label class="cm-check"><input type="checkbox" name="logo"> Logo</label>
-      <label class="cm-check"><input type="checkbox" name="notes" checked> Poznámky a šipky</label>
-    </fieldset>
+      <label class="cm-check"><input type="checkbox" name="notes" checked> Poznámky a šipky</label>`)}
     <p class="cm-hint cm-warning">Experiment, může obsahovat chyby. Před zveřejněním grafu zkontrolujte čísla.</p>
   </form>
   <section class="cm-preview">
@@ -106,7 +104,8 @@ const PAGE = `
 export async function chartmaker(root, chart, { name }) {
   const dv = window.dataviz;
   root.classList.add('cm');
-  root.innerHTML = PAGE;
+  root.innerHTML = page();
+  rememberSections(root);
   const $ = s => root.querySelector(s);
   $('h1').textContent = name;
   const form = $('form'), field = form.elements, canvas = $('.cm-canvas'), stage = $('.cm-stage'), status = $('.cm-status');
@@ -129,6 +128,7 @@ export async function chartmaker(root, chart, { name }) {
   const view = () => chart.view(data, state.from, state.to);
   const colorOf = c => chart.cfg.colors[c] ?? c;
 
+  for (const [key, f] of Object.entries(FORMATS)) f.space.inner = Object.fromEntries(Object.entries(chart.spaces).map(([k, s]) => [k, s[key] ?? s.own]));
   const edits = openEdits(chart, Object.fromEntries(Object.entries(FORMATS).map(([k, f]) => [k, f.space])), localStorage);
   const text = (k, v) => fill(state[k] ?? v[k], v.values);
 
@@ -136,7 +136,7 @@ export async function chartmaker(root, chart, { name }) {
   for (const f of ['Roboto', 'Inter']) dv.export.fonts[`${f.toLowerCase()} italic`] = Object.fromEntries([400, 700]
     .map(w => [w, new URL(`../fonts/${f}-Italic-${w}.ttf`, import.meta.url).href]));
 
-  let drawn = null, areasShown = false;
+  let drawn = null, areasShown = false, advanced = false;
   function render() {
     const v = view(), scroll = [stage.scrollLeft, stage.scrollTop];
     try {
@@ -175,21 +175,18 @@ export async function chartmaker(root, chart, { name }) {
     const step = +b.dataset.zoom, now = zoomNow();
     zoom = step === 0 ? null : step > 0 ? ZOOMS.find(z => z > now + 0.01) ?? zoom : ZOOMS.findLast(z => z < now - 0.01) ?? zoom;
     showZoom();
+    showAreas();
     editor.refresh();
   });
-  new ResizeObserver(() => { if (drawn) { showZoom(); editor.refresh(); } }).observe($('.cm-preview'));
+  new ResizeObserver(() => { if (drawn) { showZoom(); showAreas(); editor.refresh(); } }).observe($('.cm-preview'));
 
-  function showAreas() {
-    canvas.querySelector('.cm-areas')?.remove();
-    if (!areasShown) return;
-    const { width, height } = FORMATS[state.format];
-    const layer = canvas.appendChild(Object.assign(document.createElement('div'), { className: 'cm-areas ui' }));
-    layer.append(...drawn.areas.map(a => {
-      const d = Object.assign(document.createElement('div'), { className: `cm-area cm-area--${a.kind}`, textContent: a.label });
-      Object.assign(d.style, { left: `${a.x / width * 100}%`, top: `${a.y / height * 100}%`, width: `${a.w / width * 100}%`, height: `${a.h / height * 100}%` });
-      return d;
-    }));
-  }
+  const labels = Object.assign({}, ...Object.entries(SPACES).map(([group, all]) => Object.fromEntries(Object.entries(all).map(([path, label]) => [path, { Okraje: `okraj ${label}`, 'Odsazení grafu': `odsazení ${label}` }[group] ?? label]))), Object.fromEntries(Object.entries(chart.spaces).map(([k, v]) => [`inner.${k}`, v.label])));
+  const spaces = spaceEditor(canvas, {
+    get: path => edits.get(state.format, path),
+    set: (path, value) => { edits.set(state.format, path, value); render(); },
+    reset: path => { edits.reset(state.format, path); render(); },
+  });
+  const showAreas = () => spaces.show(areasShown && advanced ? drawn.areas.map(a => ({ ...a, label: labels[a.path] })) : null, FORMATS[state.format]);
 
   // dataviz composes files around a chart with its own spaces; here the infographic is complete, so it adds none.
   function image(format) {
@@ -260,14 +257,13 @@ export async function chartmaker(root, chart, { name }) {
   for (const k of ['from', 'to']) field[k].onchange = () => { state[k] = +field[k].value; update(); };
   field.notes.onchange = () => { state.notes = field.notes.checked; update(); };
   field.logo.onchange = () => { state.logo[state.format] = field.logo.checked; update(); };
-  let lastField = field.subtitle;
-  for (const k of ['title', 'subtitle']) field[k].onfocus = () => { lastField = field[k]; };
-  $('.cm-values').onclick = e => {
-    const key = e.target.closest('[data-value]')?.dataset.value;
-    if (!key) return;
-    lastField.setRangeText(`{${key}}`, lastField.selectionStart, lastField.selectionEnd, 'end');
-    lastField.focus();
-    lastField.dispatchEvent(new Event('input'));
+  $('.cm-values').onclick = async e => {
+    const button = e.target.closest('[data-value]'), shown = button?.querySelector('b');
+    if (!button) return;
+    await navigator.clipboard.writeText(`{${button.dataset.value}}`);
+    const value = shown.textContent;
+    shown.textContent = 'zkopírováno ✓';
+    setTimeout(() => { shown.textContent = value; }, 1200);
   };
   $('[data-reset]').onclick = () => { document.activeElement?.blur(); state.title = state.subtitle = null; update(); };
   form.onsubmit = e => e.preventDefault();
@@ -281,7 +277,6 @@ export async function chartmaker(root, chart, { name }) {
       const years = `${state.from}-${state.to}`;
       Object.assign(document.createElement('a'), { href, download: `${[chart.id, years, type !== 'csv' && state.format, type === 'png' && state.resolution > 1 && `${state.resolution}x`].filter(Boolean).join('-')}.${type}` }).click();
       setTimeout(() => URL.revokeObjectURL(href), 1000);
-      $('.cm-download').hidePopover();
     } catch (e) {
       status.textContent = 'Stažení se nepovedlo.';
       console.error(e);
@@ -326,13 +321,13 @@ export async function chartmaker(root, chart, { name }) {
   });
   $('[data-revert]').onclick = revert;
 
-  let advanced = false;
   const setAdvanced = on => {
     advanced = on;
     root.classList.toggle('cm--advanced', on);
     $('[data-advanced]').setAttribute('aria-checked', on);
     $('.cm-panel').hidden = !on;
     editor.enable(on);
+    showAreas();
     if (on) editor.refresh();
   };
   $('[data-advanced]').onclick = () => {

@@ -12,7 +12,6 @@ const CFG = {
   rise:    { lineWidth: 2.25, bracketDepth: 12 },
   grid:    { lineWidth: 0.6, dash: 4 },
   arrow:   { lineWidth: 1, headSize: 6 },
-  notes:   { width: 158, widthNarrow: 118 },   // px kept free for them right of the plot
 };
 // What can be picked in the chart, with its colours and the names of its values.
 const PARTS = {
@@ -22,7 +21,15 @@ const PARTS = {
   rise:    { label: 'Oteplení', colors: ['rise', 'riseArea'], fields: { lineWidth: 'tloušťka závorky', bracketDepth: 'hloubka závorky' } },
   grid:    { label: 'Osy a mřížka', colors: ['grid', 'muted'], fields: { lineWidth: 'tloušťka linky', dash: 'délka čárky' } },
   arrow:   { label: 'Šipka', colors: ['yearly'], fields: { lineWidth: 'tloušťka čáry', headSize: 'velikost hrotu' } },
-  notes:   { label: 'Místo pro poznámky', colors: [], fields: { width: 'šířka', widthNarrow: 'šířka ve 3:4' } },
+};
+// Spaces inside the chart, px; `own` in every format that has none of its own.
+const SPACES = {
+  top:     { label: 'nad grafem', own: 8 },
+  axis:    { label: 'popisky od os', own: 12 },
+  sides:   { label: 'čáry od krajů', own: 10 },
+  bracket: { label: 'závorka od grafu', own: 14 },
+  note:    { label: 'poznámky od závorky', own: 12 },
+  notes:   { label: 'místo vpravo', own: 158, social: 118 },
 };
 const COLOR_NAMES = {
   yearly: 'Jednotlivé roky', average: 'Klouzavý průměr', trend: 'Trend', rise: 'Oteplení', text: 'Nadpis', muted: 'Vedlejší text',
@@ -91,18 +98,19 @@ const legend = v => [
   v.last.estimate && { id: 'odhad', label: `Odhad pro rok ${v.last.year}`, color: CFG.colors.yearly, mark: 'ring', part: 'yearly' },
 ].filter(Boolean);
 
-function draw(plot, v, { width, height, theme, notes, narrow, size, sizes, annotate }) {
+function draw(plot, v, { width, height, theme: base, space, notes, narrow, size, sizes, annotate }) {
+  const theme = { ...base, axis: { ...base.axis, tickPadding: space.axis } };
   const dv = window.dataviz, { data, average, trend, last } = v, { colors } = CFG;
   const smoothed = smoothedOf(v);
 
   const values = [...data.map(d => d.value), ...(trend ? [trend.at(trend.from), trend.at(trend.to)] : [])];
   const y = d3.scaleLinear([Math.floor(d3.min(values)), d3.max(values) + 0.15], [0, 1]);
-  const margin = { top: 8, bottom: Math.round(theme.axis.tickSize + theme.axis.tickPadding + size('axis-x', sizes.axis)), right: !notes ? 8 : narrow ? CFG.notes.widthNarrow : CFG.notes.width };
-  const { g, W, H, xAxis } = dv.plot(plot, {
+  const margin = { top: space.top, bottom: Math.round(theme.axis.tickSize + theme.axis.tickPadding + size('axis-x', sizes.axis)), right: notes ? space.notes : 8 };
+  const { g, W, H, m, xAxis } = dv.plot(plot, {
     width, height: height - margin.top - margin.bottom, y, margin,
     yAxis: { tickValues: d3.range(y.domain()[0], Math.floor(y.domain()[1]) + 1), tickFormat: d => `${d} °C` },
   }, theme);
-  const x = d3.scaleLinear([data[0].year, last.year], [10, W - 10]);
+  const x = d3.scaleLinear([data[0].year, last.year], [space.sides, W - space.sides]);
   xAxis(x, { tickValues: dv.axis.years(x, W, narrow ? 48 : 60), tickFormat: String });
   d3.select(plot).selectAll('.dv-axis').attr('data-part', 'grid');
   d3.select(plot).selectAll('.dv-axis--y .tick line')
@@ -112,12 +120,13 @@ function draw(plot, v, { width, height, theme, notes, narrow, size, sizes, annot
   const path = (part, rows, value, w) => g.append('path').attr('data-part', part).attr('d', line(value)(rows)).attr('fill', 'none')
     .attr('stroke', colors[part]).attr('stroke-width', w).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round');
 
+  const edge = W + space.bracket;
   if (trend) {
     const top = y(Math.max(trend.at(trend.from), trend.at(trend.to))), bottom = y(Math.min(trend.at(trend.from), trend.at(trend.to)));
     if (notes) {
       d3.select(plot).select('.dv-axes').insert('rect', ':first-child')
-        .attr('width', W + 14).attr('y', top).attr('height', bottom - top).attr('fill', colors.riseArea);
-      g.append('path').attr('data-part', 'rise').attr('d', `M${W + 14 - CFG.rise.bracketDepth},${top}H${W + 14}V${bottom}H${W + 14 - CFG.rise.bracketDepth}`)
+        .attr('width', edge).attr('y', top).attr('height', bottom - top).attr('fill', colors.riseArea);
+      g.append('path').attr('data-part', 'rise').attr('d', `M${edge - CFG.rise.bracketDepth},${top}H${edge}V${bottom}H${edge - CFG.rise.bracketDepth}`)
         .attr('fill', 'none').attr('stroke', colors.rise).attr('stroke-width', CFG.rise.lineWidth);
     }
     path('trend', [{ year: trend.from }, { year: trend.to }], d => trend.at(d.year), CFG.trend.lineWidth).attr('stroke-opacity', CFG.trend.opacity);
@@ -133,9 +142,21 @@ function draw(plot, v, { width, height, theme, notes, narrow, size, sizes, annot
     .attr('fill', d => d.estimate ? theme.color.ui.background : colors.yearly)
     .attr('stroke', colors.yearly).attr('stroke-width', d => d.estimate ? 1.5 : 0);
 
-  if (!notes) return;
+  const under = m.top + H + theme.axis.tickSize, right = m.left + W, beside = { y: m.top, h: H, axis: 'x' };
+  const areas = [
+    { path: 'inner.top', x: m.left, y: 0, w: W, h: m.top, axis: 'y', sign: 1 },
+    { path: 'inner.axis', x: m.left, y: under, w: W, h: space.axis, axis: 'y', sign: -1 },
+    { ...beside, path: 'inner.sides', x: m.left, w: space.sides, sign: 1 },
+    { ...beside, path: 'inner.sides', x: right - space.sides, w: space.sides, sign: -1 },
+  ];
+  if (!notes) return areas;
+  areas.push(
+    { ...beside, path: 'inner.bracket', x: right, w: space.bracket, sign: 1 },
+    { ...beside, path: 'inner.note', x: right + space.bracket, w: space.note, sign: 1 },
+    { ...beside, path: 'inner.notes', x: right + space.bracket + space.note, w: Math.max(0, space.notes - space.bracket - space.note), sign: -1 },
+  );
   const px = (left, top) => ({ x: `${left}px`, y: `${top}px` });
-  const left = W + 26, list = [], number = size('note-zmena', 28), small = size('note-zmena-popis', 13);
+  const left = edge + space.note, list = [], number = size('note-zmena', 28), small = size('note-zmena-popis', 13);
   let lastY = y(last.value);
   if (trend) {
     const top = y(trend.at(trend.to)), middle = (top + y(trend.at(trend.from))) / 2;
@@ -152,6 +173,7 @@ function draw(plot, v, { width, height, theme, notes, narrow, size, sizes, annot
     fontSize: size('note-posledni-rok', sizes.axis), strokeWidth: CFG.arrow.lineWidth, headSize: CFG.arrow.headSize, background: false,
   });
   annotate(g, list, { xScale: x, yScale: y, inner: { w: W, h: H } });
+  return areas;
 }
 
 export default {
@@ -162,7 +184,7 @@ export default {
   parse: d => ({ year: +d.rok, value: +d.teplota, months: +d.mesicu, estimate: +d.mesicu < 12 }),
   years: data => data.map(d => ({ year: d.year, label: d.estimate ? `${d.year} (odhad)` : `${d.year}` })),
   defaultTo: data => data.filter(d => !d.estimate).pop().year,
-  view, legend, draw, cfg: CFG, parts: PARTS, colorNames: COLOR_NAMES,
+  view, legend, draw, cfg: CFG, parts: PARTS, spaces: SPACES, colorNames: COLOR_NAMES,
   styles: [],
   moves: {},
 };
