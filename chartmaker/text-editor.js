@@ -91,13 +91,17 @@ export function textEditor(canvas, { colors, change, reset, selected }) {
 
     // Next to the text: above it, or below when there is no room.
     const own = boxes(el, selection.from, selection.to), top = d3.min(own, b => b.y), left = d3.min(own, b => b.x), low = d3.max(own, b => b.y + b.h);
-    bar.style.left = `${Math.max(0, Math.min(left, canvas.clientWidth - bar.offsetWidth))}px`;
-    bar.style.top = `${top - bar.offsetHeight - 8 + canvas.getBoundingClientRect().top > 0 ? top - bar.offsetHeight - 8 : low + 8}px`;
+    // A zoomed infographic scrolls in its parent: the toolbar stays in the part that shows.
+    const view = canvas.parentNode.getBoundingClientRect(), at = canvas.getBoundingClientRect();
+    const minX = Math.max(0, view.left - at.left), maxX = Math.min(canvas.clientWidth, view.right - at.left) - bar.offsetWidth;
+    const roof = canvas.parentNode.scrollHeight > canvas.parentNode.clientHeight ? view.top : 0;
+    bar.style.left = `${Math.max(minX, Math.min(left, maxX))}px`;
+    bar.style.top = `${top - bar.offsetHeight - 8 + at.top > roof ? top - bar.offsetHeight - 8 : low + 8}px`;
   }
 
-  // On the whole page: a click beside the infographic closes the toolbar, one in the form or the sliders does not.
+  // On the whole page: a click anywhere beside the infographic closes the toolbar, only one in the sliders does not.
   document.addEventListener('mousedown', e => {
-    if (bar.contains(e.target) || e.target.closest('.cm-handles, .cm-form, .dv-tuner')) return;
+    if (bar.contains(e.target) || e.target.closest('.cm-handles, .dv-tuner')) return;
     const el = e.target.closest('text[data-text]') ?? e.target.closest('[data-dv-annotation]')?.querySelector('text');   // or its arrow
     if (!el) { selection = null; refresh(); return; }
     e.preventDefault();

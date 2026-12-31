@@ -33,7 +33,16 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-preview { position: sticky; top: 0; padding: 24px; text-align: center; }
 .cm-canvas { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
 .cm-canvas > svg { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100vh - 150px); background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .12); }
-.cm-status { margin: 8px 0 0; color: #53616e; font-size: 12px; }
+.cm-stage--zoomed { overflow: auto; max-height: calc(100vh - 150px); }
+.cm-stage--zoomed .cm-canvas { max-width: none; }
+.cm-stage--zoomed .cm-canvas > svg { width: 100%; max-width: none; max-height: none; box-shadow: none; }
+.cm-zoom, .cm-status { margin-left: var(--chart-left, 0); text-align: left; }
+.cm-zoom { margin-top: 10px; color: #53616e; font-size: 11px; }
+.cm .cm-zoom button { padding: 2px 6px; border: 0; background: none; color: #0050ae; font-size: 11px; }
+.cm .cm-zoom button:hover { text-decoration: underline; }
+.cm .cm-zoom button:disabled { color: inherit; opacity: .6; cursor: default; text-decoration: none; }
+.cm-zoom [data-zoom-now] { display: inline-block; min-width: 5ch; text-align: center; }
+.cm-status { margin-top: 8px; margin-bottom: 0; color: #53616e; font-size: 12px; }
 .cm-dev .cm-preview { padding-right: 330px; }
 .dv-tuner__body > div:has([data-e="edit"]) { display: none; }   /* works on charts in the page, not on an image */
 @media (max-width: 800px) {

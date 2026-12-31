@@ -31,6 +31,7 @@ import { addPatch, forFormat } from './text-styles.js';
 const JSPDF = 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';
 const SVG2PDF = 'https://cdn.jsdelivr.net/npm/svg2pdf.js@2.10.0/dist/svg2pdf.umd.min.js';
 const MIN_YEARS = 5;
+const ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];   // of the preview only, 1 = the format's own px
 const RESOLUTIONS = [1, 2, 4];   // times the format's own PNG size
 
 // px of the image, scale of the PNG, text sizes, spaces, and the PDF page in pt.
@@ -83,7 +84,9 @@ const FORM = `
     </fieldset>
   </form>
   <section class="cm-preview">
-    <div class="cm-canvas"></div><p class="ui cm-status" role="status">Načítám…</p>
+    <div class="cm-stage"><div class="cm-canvas"></div></div>
+    <div class="cm-zoom ui">Zobrazení: <button type="button" data-zoom="-1" aria-label="Oddálit">−</button><span data-zoom-now></span><button type="button" data-zoom="1" aria-label="Přiblížit">+</button><button type="button" data-zoom="0">přizpůsobit</button></div>
+    <p class="ui cm-status" role="status">Načítám…</p>
   </section>`;
 
 export async function chartmaker(root, chart) {
@@ -92,7 +95,7 @@ export async function chartmaker(root, chart) {
   root.innerHTML = FORM;
   const $ = s => root.querySelector(s);
   const dev = new URLSearchParams(location.search).has('dev'), STORE = `cm-styles:${chart.id}`, MOVES = `cm-moves:${chart.id}`;
-  const form = $('form'), field = form.elements, canvas = $('.cm-canvas'), status = $('.cm-status');
+  const form = $('form'), field = form.elements, canvas = $('.cm-canvas'), stage = $('.cm-stage'), status = $('.cm-status');
 
   let source, data;
   try {
@@ -122,7 +125,7 @@ export async function chartmaker(root, chart) {
 
   let drawn = null, editor = null, areasShown = false;
   function render() {
-    const v = view();
+    const v = view(), scroll = [stage.scrollLeft, stage.scrollTop];
     try {
       drawn?.svg.remove();
       drawn = drawInfographic(canvas, {
@@ -134,9 +137,32 @@ export async function chartmaker(root, chart) {
       status.textContent = 'Graf se nepodařilo vykreslit.';
       throw e;
     }
+    showZoom();
+    stage.scrollTo(...scroll);
     showAreas();
     editor?.refresh();
   }
+
+  let zoom = null;   // null: as large as fits
+  const zoomNow = () => drawn.svg.getBoundingClientRect().width / FORMATS[state.format].width;
+  function showZoom() {
+    // The width sits on the canvas, not on the SVG: that one is exported as it is.
+    stage.classList.toggle('cm-stage--zoomed', zoom !== null);
+    canvas.style.width = zoom === null ? '' : `${FORMATS[state.format].width * zoom}px`;
+    // Scrolls only when it has to: a scrolling stage would cut off the text toolbar.
+    stage.style.overflow = '';
+    if (canvas.offsetWidth <= stage.clientWidth && canvas.offsetHeight <= stage.clientHeight) stage.style.overflow = 'visible';
+    stage.parentNode.style.setProperty('--chart-left', `${Math.max(0, canvas.getBoundingClientRect().left - stage.getBoundingClientRect().left)}px`);
+    $('[data-zoom-now]').textContent = `${Math.round(zoomNow() * 100)} %`;
+    $('[data-zoom="0"]').disabled = zoom === null;
+  }
+  root.querySelectorAll('[data-zoom]').forEach(b => b.onclick = () => {
+    const step = +b.dataset.zoom, now = zoomNow();
+    zoom = step === 0 ? null : step > 0 ? ZOOMS.find(z => z > now + 0.01) ?? zoom : ZOOMS.findLast(z => z < now - 0.01) ?? zoom;
+    showZoom();
+    editor?.refresh();
+  });
+  addEventListener('resize', () => drawn && showZoom());
 
   function showAreas() {
     canvas.querySelector('.cm-areas')?.remove();
