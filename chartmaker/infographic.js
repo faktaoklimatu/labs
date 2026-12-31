@@ -157,10 +157,11 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
     d3.select(this).selectAll('text').attr('data-text', `note-${this.getAttribute('data-dv-annotation')}`);
   });
   svg.selectAll('text[data-text]').each(function () { if (!this.__words) patchText(this, styles, colorOf); });
-  // The legend goes over the chart, and where the user put it.
-  legend.raise().attr('transform', moved.x || moved.y ? `translate(${moved.x},${moved.y})` : null);
+  // The legend goes over the chart, and where the user put it, but not into the margins at the sides.
+  const b = legend.raise().node().getBBox(), aside = Math.max(padding.left - b.x, Math.min(moved.x, W - padding.right - b.x - b.width));
+  if (moved.x || moved.y) legend.attr('transform', `translate(${moved.x && aside},${moved.y})`);
   if (background && items.length) {
-    const b = legend.node().getBBox(), a = LEGEND.around;
+    const a = LEGEND.around;
     legend.insert('rect', ':first-child').attr('x', b.x - a).attr('y', b.y - a).attr('width', b.width + 2 * a).attr('height', b.height + 2 * a).attr('fill', theme.color.ui.background);
   }
   // dataviz loads export fonts by the families of <text>s, not of the runs in them: an empty one asks for each italic.

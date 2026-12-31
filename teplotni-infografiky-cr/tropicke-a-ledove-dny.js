@@ -5,12 +5,12 @@ import { TREND_MIN_YEARS, linearTrend, rollingAverage } from './trend.js';
 
 const NOTED_YEARS = 20;   // the record of each kind is noted from the last ones only
 
-// Look: colours and widths of the 2021 Illustrator original (px at A4 width, 842); single years as dots, without their line.
+// Look: after the 2021 Illustrator original (px at A4 width, 842), with single years as dots only, and thinner trends.
 const CFG = {
-  colors:  { ice: '#000080', tropical: '#ff4446', iceTrend: '#a9dfdf', tropicalTrend: '#fac6c2', ...COLORS },
+  colors:  { ice: '#000080', tropical: '#ff4446', iceTrend: '#9faed1', tropicalTrend: '#fac6c2', ...COLORS },
   yearly:  { lineWidth: 0, lineOpacity: 0.3, dotRadius: 2 },
   average: { lineWidth: 4.5 },
-  trend:   { lineWidth: 10, ahead: 5 },
+  trend:   { lineWidth: 7, ahead: 5 },
   grid:    { ...GRID },
   note:    { lineWidth: 0.5, dotSize: 2.6 },
 };
@@ -25,6 +25,12 @@ const SPACES = {
   top:   { label: 'nad grafem', own: 4 },
   ...AXIS_SPACES,
   right: { label: 'místo vpravo', own: 14 },
+};
+
+// This chart's own among the spaces of the formats.
+const SPACE = {
+  slide:  { 'gaps.subtitle': 37, 'chart.bottom': 38, 'chart.right': 146, 'legend.x': 71, 'legend.y': 2, 'legend.background': true },
+  social: { 'legend.x': -159, 'legend.y': -7 },
 };
 
 // `stanice` in the CSV; `kde` and `mesto` for texts.
@@ -180,7 +186,7 @@ export default {
   parse: d => ({ dataset: DATASETS.find(s => s.stanice === d.stanice).id, year: +d.rok, tropical: +d.tropicke_dny, ice: +d.ledove_dny }),
   years: data => data.map(d => ({ year: d.year, label: `${d.year}` })),
   defaultTo: data => data[data.length - 1].year,
-  view, legend, legendAt: 'corner', space: { slide: { 'chart.right': 146 } }, draw, cfg: CFG, parts: PARTS, spaces: SPACES,
+  view, legend, legendAt: 'corner', space: SPACE, draw, cfg: CFG, parts: PARTS, spaces: SPACES,
   colorNames: { ice: 'Ledové dny', tropical: 'Tropické dny', iceTrend: 'Trend ledových dní', tropicalTrend: 'Trend tropických dní' },
   animation: [
     { draw: ['yearly', 'average'], length: 6 },
