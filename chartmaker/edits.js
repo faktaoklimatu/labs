@@ -1,7 +1,8 @@
 /* The advanced edits of one chart, kept in this browser on top of the chart's own values.
  *
  * openEdits(chart, spaces, storage) → {
- *   get(target, path), set(target, path, value), changed(target, path), reset(target, path), changedIn(target), resetAll(target)
+ *   get(target, path), set(target, path, value), changed(target, path), reset(target, path), changedIn(target, which), resetAll(target, which)
+ *                      which: (path) → is it one of those meant
  *                      target 'cfg' (chart.cfg) or a format (its spaces); path 'average.lineWidth'.
  *                      The values are written straight into those objects, where the drawing reads them
  *   styles, moves      as in text-styles.js and note-mover.js; assign to change
@@ -59,8 +60,8 @@ export function openEdits(chart, spaces, storage) {
     set(target, path, value) { write(target, path, value); save(); },
     changed: (target, path) => values[target]?.[path] !== undefined,
     reset(target, path) { write(target, path, at(own[target], path)); save(); },
-    changedIn: target => Object.keys(values[target] ?? {}).length > 0,
-    resetAll(target) { for (const path of Object.keys(values[target] ?? {})) write(target, path, at(own[target], path)); save(); },
+    changedIn: (target, which) => Object.keys(values[target] ?? {}).some(which),
+    resetAll(target, which) { for (const path of Object.keys(values[target] ?? {}).filter(which)) write(target, path, at(own[target], path)); save(); },
     get styles() { return styles; },
     set styles(next) { styles = next; save(); },
     get moves() { return moves; },

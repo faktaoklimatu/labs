@@ -4,14 +4,14 @@
  */
 import { FORMATS } from './chartmaker.js';
 import { drawInfographic } from './infographic.js';
-import { innerSpaces, load, pick } from './load.js';
+import { load, pick, spacesOf } from './load.js';
 import { fill } from './values.js';
 
 async function thumbnail(card, chart) {
   const { source, all } = await load(chart), { dataset, data, years } = pick(chart, all);
   const v = chart.view(data, years[0].year, chart.defaultTo(data), dataset), slide = FORMATS.slide;
   drawInfographic(card, {
-    chart, view: v, format: { ...slide, space: { ...slide.space, inner: innerSpaces(chart, 'slide') } }, notes: true, hidden: chart.hidden, logo: null,
+    chart, view: v, format: { ...slide, space: spacesOf(chart, 'slide', slide) }, notes: true, hidden: chart.hidden, logo: null,
     texts: { title: fill(v.title, v.values), subtitle: fill(v.subtitle, v.values), source: source.nazev },
     styles: chart.styles.filter(s => !s.format || s.format === 'slide'), moves: chart.moves.slide ?? {}, colorOf: c => chart.cfg.colors[c] ?? c,
   });

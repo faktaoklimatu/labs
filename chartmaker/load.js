@@ -15,5 +15,14 @@ export function pick(chart, all, id = chart.datasets?.[0].id) {
   return { dataset, data, years: chart.years(data) };
 }
 
-// The spaces inside the chart in one format: its own values, or those for that format (or the one it is like).
-export const innerSpaces = (chart, format) => Object.fromEntries(Object.entries(chart.spaces).map(([key, s]) => [key, s[format] ?? s.own]));
+// All spaces of one format for this chart: the format's, with the chart's own over them (chart.space), those inside
+// the chart (inner), and where its legend is. A format like another one takes the chart's values for that one.
+export function spacesOf(chart, key, { space, like = key }) {
+  const inner = Object.fromEntries(Object.entries(chart.spaces).map(([name, s]) => [name, s[like] ?? s.own])), corner = chart.legendAt === 'corner';
+  const all = { ...structuredClone(space), inner, legend: { x: 0, y: 0, over: corner, column: corner, background: false } };
+  for (const [path, value] of Object.entries(chart.space?.[like] ?? {})) {
+    const [group, name] = path.split('.');
+    all[group][name] = value;
+  }
+  return all;
+}

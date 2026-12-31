@@ -16,11 +16,12 @@
  *     web                   the page about it, for the foot of A4
  *     legend(view)          → [{ id, label, color, mark, part, parts }], marks of dataviz.legend.mark. parts: all it explains, when it is
  *                           more than its part; an item goes when all of them are hidden
- *     legendAt              optional: 'corner', the top right one. The chart then starts beside the legend, not under it
+ *     legendAt              optional: 'corner', the top right one: one item under another, over the chart (see space.legend)
  *     draw(plot, view, { width, height, theme, space, notes, narrow, size, sizes, legend, annotate }) → areas
  *                           appends one <svg> of width × height, returns its spaces as boxes (space-editor.js, in its own px).
  *                           space: { key of spaces: px }; sizes: the format's text sizes;
- *                           legend: { left, height } of the one in the corner, which the marks have to stay clear of;
+ *                           legend: { left, height } when it stands over the chart, before the user moves it; else null.
+ *                           The marks should stay clear of it;
  *                           size(id, px): a text's size after the user's changes; annotate(g, list, place): dataviz.annotations,
  *                           each note with an id and `at`, moved where the user put it.
  *                           Marks carry data-part; `with` of a note, the part it goes away with
@@ -29,6 +30,9 @@
  *     parts                 { name: { label, colors, fields: { key of cfg[name]: label } } } what can be picked in the chart and hidden.
  *                           grid: the axes' lines; their labels are a part of every chart, axis
  *     spaces                { key: { label, own, [format] } } spaces inside the chart, px: own, or the format's
+ *     space                 optional: { format: { path: px } }, the format's spaces this chart has its own of, 'chart.right';
+ *                           also of its legend: legend.x, legend.y (moved by), legend.over (it takes no room above the chart),
+ *                           legend.column (one item under another), legend.background
  *     animation             steps in which the chart appears, see animation.js
  *     carousel              optional: pages of the 3:4 carousel, [{ chart: false }] for one without the chart
  *     styles                styles of single texts, see text-styles.js
@@ -40,7 +44,7 @@ import { animator } from './animation.js';
 import { SIZE_LIMITS, customSize } from './custom-size.js';
 import { openEdits } from './edits.js';
 import { drawInfographic } from './infographic.js';
-import { innerSpaces, load, pick } from './load.js';
+import { load, pick, spacesOf } from './load.js';
 import { noteMover } from './note-mover.js';
 import { SPACES, UNIVERSAL, editPanel } from './panel.js';
 import { isFull, isOpen, moreLabel, rememberSections } from './sections.js';
@@ -75,7 +79,7 @@ export const FORMATS = {
     space: { padding: { top: 43, bottom: 16, left: 45, right: 45 }, gaps: { title: 26, subtitle: 49 }, chart: { legend: 24, bottom: 20, left: 0, right: 0 } } },
 };
 // Any size, laid out as the format of the nearer shape; its px come from custom-size.js.
-FORMATS.custom = { ...structuredClone(FORMATS.slide), label: 'Vlastní', hint: 'vlastní rozměr', logo: true };
+FORMATS.custom = { ...structuredClone(FORMATS.slide), label: 'Vlastní', hint: 'vlastní rozměr', logo: true, like: 'slide' };
 FORMATS.customTall = { ...structuredClone(FORMATS.social), like: 'social' };
 const CAROUSEL = { label: 'Karusel', hint: 'sociální sítě, víc stran 3:4' };   // pages in the 3:4 format, with its edits
 const VIEWS = ['slide', 'a4', 'social', 'carousel', 'custom'];
@@ -175,7 +179,7 @@ export async function chartmaker(root, chart, { name }) {
   const viewNow = () => (isCustom(state.format) ? 'custom' : state.carousel ? 'carousel' : state.format);
   const colorOf = c => chart.cfg.colors[c] ?? c;
 
-  for (const [key, f] of Object.entries(FORMATS)) f.space.inner = innerSpaces(chart, f.like ?? key);
+  for (const [key, f] of Object.entries(FORMATS)) f.space = spacesOf(chart, key, f);
   const edits = openEdits(chart, Object.fromEntries(Object.entries(FORMATS).map(([k, f]) => [k, f.space])), localStorage);
   const text = (k, v) => fill(state[k] ?? v[k], v.values);
 
@@ -526,6 +530,10 @@ export async function chartmaker(root, chart, { name }) {
     },
   });
   const mover = noteMover(canvas, {
+    legend: {
+      get: () => ['x', 'y'].map(k => edits.get(state.format, `legend.${k}`)),
+      set: at => { ['x', 'y'].forEach((k, i) => edits.set(state.format, `legend.${k}`, Math.round(at[i]))); render(); },
+    },
     get: id => edits.moves[state.format]?.[id],
     set: (id, move) => setMoves({ ...edits.moves, [state.format]: { ...edits.moves[state.format], [id]: move } }),
   });

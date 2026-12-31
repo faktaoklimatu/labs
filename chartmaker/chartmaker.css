@@ -145,6 +145,7 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-field input[type="text"] { width: 66px; }
 .cm-field input[type="color"] { width: 28px; padding: 2px; cursor: pointer; }
 .cm .cm-back { padding: 0 4px; border: 0; color: #0050ae; font-size: 13px; line-height: 1; }
+.cm .cm-field input[type="checkbox"] { height: auto; margin: 0 2px; }
 .cm-pairs { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
 .cm-pairs .cm-field { gap: 2px; }
 .cm-pairs .cm-field input[type="number"] { width: 50px; }

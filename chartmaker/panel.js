@@ -89,6 +89,17 @@ export function editPanel(root, { chart, edits, redraw, pick, areas, copy, rever
     return row(label, [picker, text], { ...rest, get, sync: () => { picker.value = get(); if (document.activeElement !== text) text.value = get(); } });
   }
 
+  function check(label, { get, set, ...rest }) {
+    const input = Object.assign(document.createElement('input'), { type: 'checkbox', onchange: () => { set(input.checked); redraw(); } });
+    input.setAttribute('aria-label', label);
+    return row(label, [input], { ...rest, get, sync: () => { input.checked = get(); } });
+  }
+  const legendFields = format => [
+    html('div', 'cm-pairs', ...[['x', 'doprava'], ['y', 'dolů']].map(([key, label]) => number(label, { ...setting(format, `legend.${key}`), min: -2000, step: 1 }))),
+    ...[['over', 'Přes graf, nezabírá místo'], ['column', 'Položky pod sebou'], ['background', 'Bílé pozadí']].map(([key, label]) => check(label, setting(format, `legend.${key}`))),
+  ];
+  const isSpace = path => !path.startsWith('legend.');
+
   function move(format, note, axis, label) {
     const own = () => edits.moves[format]?.[note] ?? {};
     const get = () => own().text?.[axis] ?? 0;
@@ -134,15 +145,16 @@ export function editPanel(root, { chart, edits, redraw, pick, areas, copy, rever
     ];
     const copyButton = button('Kopírovat úpravy', () => copy(copyButton)), revertButton = button('Vrátit vše', revert);
     copyButton.dataset.copy = revertButton.dataset.revert = '';
-    const spacesButton = button('Vrátit rozestupy', () => { edits.resetAll(format); redraw(); });
+    const spacesButton = button('Vrátit rozestupy', () => { edits.resetAll(format, isSpace); redraw(); });
     spacesButton.dataset.resetSpaces = '';
-    syncers.push(() => { spacesButton.disabled = !edits.changedIn(format); });
+    syncers.push(() => { spacesButton.disabled = !edits.changedIn(format, isSpace); });
     const groups = { ...SPACES, 'Uvnitř grafu': Object.fromEntries(Object.entries(chart.spaces).map(([key, s]) => [`inner.${key}`, s.label])) };
     syncers.push(() => { copyButton.disabled = revertButton.disabled = !edits.any(); });
     return [
       html('p', 'cm-hint', 'Klikněte v grafu na text, čáru nebo poznámku. Upravíte jen to, co jste vybrali.'),
       section('Prvky grafu', ...grouped(Object.keys(parts), partRow)),
       section('Barvy', ...grouped(Object.keys(chart.cfg.colors), name => color(name))),
+      section('Legenda', html('p', 'cm-hint', 'Klikněte na legendu v grafu a táhněte ji za ✥. Platí jen pro tento formát.'), ...legendFields(format)),
       section('Rozestupy', html('label', 'cm-check', shown, 'Upravit myší v grafu'),
         html('p', 'cm-hint', 'Táhněte barevnou plochu. S klávesou Alt změníte i protější stranu, dvojklik vrátí původní hodnotu.'),
         ...Object.entries(groups).flatMap(([title, all]) => [html('h3', '', title), html('div', title === 'Okraje' || title === 'Odsazení grafu' ? 'cm-pairs' : '', ...Object.entries(all).map(([path, label]) => space(format, path, label)))]),
@@ -158,6 +170,7 @@ export function editPanel(root, { chart, edits, redraw, pick, areas, copy, rever
       const note = id.slice('note-'.length);
       out.push(section('Posun poznámky', html('div', 'cm-pairs', move(format, note, 0, 'doprava'), move(format, note, 1, 'dolů'))));
     }
+    if (kind === 'legend') out.push(section('Legenda', ...legendFields(format)));
     if (SPACE_OF[kind]) out.push(section('Mezera', ...Object.entries(SPACE_OF[kind]).map(([path, label]) => space(format, path, label))));
     if (part && parts[part]) out.push(section(id ? parts[part].label : 'Vzhled', ...partFields(part)));
     const back = button('←', () => pick(null), 'cm-close');

@@ -1,15 +1,16 @@
 /* Average annual temperature in Czechia: single years, 5-year average, linear trend. */
 
+import { COLORS, GRID, GRID_PART, SPACES as AXIS_SPACES, axisAreas, axisHeight, drawAxes } from './axes.js';
 import { TREND_MIN_YEARS, linearTrend, rollingAverage } from './trend.js';
 
 // Look: colours and widths of the 2025 Illustrator original (px at A4 width, 842).
 const CFG = {
-  colors:  { yearly: '#2d2da0', average: '#ff4571', trend: '#60c3c3', rise: '#5f6875', text: '#333333', muted: '#666666', axis: '#657180', grid: '#bdc3cd', riseArea: '#f6f5f6' },
+  colors:  { yearly: '#2d2da0', average: '#ff4571', trend: '#60c3c3', rise: '#5f6875', riseArea: '#f6f5f6', ...COLORS },
   yearly:  { lineWidth: 1.1, lineOpacity: 0.37, dotRadius: 2.8 },
   average: { lineWidth: 4.5 },
   trend:   { lineWidth: 10, opacity: 0.66 },
   rise:    { lineWidth: 2, bracketDepth: 11 },
-  grid:    { lineWidth: 0.6, dash: 4 },
+  grid:    { ...GRID },
   arrow:   { lineWidth: 0.6, headSize: 6 },
 };
 // What can be picked in the chart, with its colours and the names of its values.
@@ -18,16 +19,13 @@ const PARTS = {
   average: { label: 'Klouzavý průměr', colors: ['average'], fields: { lineWidth: 'tloušťka čáry' } },
   trend:   { label: 'Trend', colors: ['trend'], fields: { lineWidth: 'tloušťka čáry', opacity: 'krytí' } },
   rise:    { label: 'Oteplení', colors: ['rise', 'riseArea'], fields: { lineWidth: 'tloušťka závorky', bracketDepth: 'hloubka závorky' } },
-  grid:    { label: 'Mřížka', colors: ['grid'], fields: { lineWidth: 'tloušťka linky', dash: 'délka čárky' } },
+  grid:    GRID_PART,
   arrow:   { label: 'Poslední rok', colors: ['yearly'], fields: { lineWidth: 'tloušťka čáry', headSize: 'velikost hrotu' } },
 };
 // Spaces inside the chart, px; `own` in every format that has none of its own.
 const SPACES = {
   top:     { label: 'nad grafem', own: 8 },
-  ticks:   { label: 'čárky pod mřížkou', own: 0, a4: 11 },
-  axis:    { label: 'popisky pod osou X', own: 12, a4: 8 },
-  left:    { label: 'popisky od osy Y', own: 12, a4: 5 },
-  sides:   { label: 'čáry od krajů', own: 10, a4: 9 },
+  ...AXIS_SPACES,
   bracket: { label: 'závorka od grafu', own: 14, a4: 19 },
   note:    { label: 'poznámky od závorky', own: 12, a4: 13 },
   notes:   { label: 'místo vpravo', own: 158, a4: 152, social: 118 },
@@ -102,17 +100,13 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
 
   const values = [...data.map(d => d.value), ...(trend ? [trend.at(trend.from), trend.at(trend.to)] : [])];
   const y = d3.scaleLinear([Math.floor(d3.min(values)), d3.max(values) + 0.15], [0, 1]);
-  const margin = { top: space.top, bottom: Math.round(space.ticks + theme.axis.tickSize + space.axis + size('axis-x', sizes.axis)), right: notes ? space.notes : 8 };
-  const { g, W, H, m, xAxis } = dv.plot(plot, {
+  const margin = { top: space.top, bottom: axisHeight(space, theme, size('axis-x', sizes.axis)), right: notes ? space.notes : 8 };
+  const p = dv.plot(plot, {
     width, height: height - margin.top - margin.bottom, y, margin,
     yAxis: { tickValues: d3.range(y.domain()[0], Math.floor(y.domain()[1]) + 1), tickFormat: d => `${d} °C` },
-  }, theme);
+  }, theme), { g, W, H, m } = p;
   const x = d3.scaleLinear([data[0].year, last.year], [space.sides, W - space.sides]);
-  xAxis(x, { tickValues: dv.axis.years(x, W, narrow ? 48 : 60), tickFormat: String });
-  d3.select(plot).selectAll('.dv-axis--x .tick line').attr('y1', space.ticks).attr('y2', space.ticks + theme.axis.tickSize);
-  d3.select(plot).selectAll('.dv-axis--x .tick text').attr('y', space.ticks + theme.axis.tickSize + space.axis);
-  d3.select(plot).selectAll('.dv-axis--y .tick line')
-    .attr('stroke', colors.grid).attr('stroke-width', CFG.grid.lineWidth).attr('stroke-dasharray', CFG.grid.dash);
+  drawAxes(plot, p, x, { space, theme, narrow, cfg: CFG });
 
   const line = value => d3.line().x(d => x(d.year)).y(d => y(value(d)));
   const path = (part, rows, value, w) => g.append('path').attr('data-part', part).attr('d', line(value)(rows)).attr('fill', 'none')
@@ -141,15 +135,7 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
     .attr('fill', d => d.estimate ? theme.color.ui.background : colors.yearly)
     .attr('stroke', colors.yearly).attr('stroke-width', d => d.estimate ? 1.5 : 0);
 
-  const under = m.top + H + space.ticks + theme.axis.tickSize, right = m.left + W, beside = { y: m.top, h: H, axis: 'x' };
-  const areas = [
-    { path: 'inner.top', x: m.left, y: 0, w: W, h: m.top, axis: 'y', sign: 1 },
-    { path: 'inner.ticks', x: m.left, y: m.top + H, w: W, h: space.ticks, axis: 'y', sign: -1 },
-    { ...beside, path: 'inner.left', x: m.left - space.left, w: space.left, sign: 1 },
-    { path: 'inner.axis', x: m.left, y: under, w: W, h: space.axis, axis: 'y', sign: -1 },
-    { ...beside, path: 'inner.sides', x: m.left, w: space.sides, sign: 1 },
-    { ...beside, path: 'inner.sides', x: right - space.sides, w: space.sides, sign: -1 },
-  ];
+  const areas = axisAreas(p, space, theme), right = m.left + W, beside = { y: m.top, h: H, axis: 'x' };
   if (!notes) return areas;
   areas.push(
     { ...beside, path: 'inner.bracket', x: right, w: space.bracket, sign: 1 },

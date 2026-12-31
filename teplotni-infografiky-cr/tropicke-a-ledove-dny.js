@@ -1,29 +1,29 @@
 /* Tropical and ice days in Brno-Tuřany or Praha-Ruzyně: single years, 5-year averages, linear trends.
  * After faktaoklimatu.cz/infografiky/tropicke-dny-brno. */
+import { COLORS, GRID, GRID_PART, SPACES as AXIS_SPACES, axisAreas, axisHeight, drawAxes } from './axes.js';
 import { TREND_MIN_YEARS, linearTrend, rollingAverage } from './trend.js';
 
 const NOTED_YEARS = 20;   // the record of each kind is noted from the last ones only
 
-// Look: colours and widths of the 2021 Illustrator original (px at A4 width, 842).
+// Look: colours and widths of the 2021 Illustrator original (px at A4 width, 842); single years as dots, without their line.
 const CFG = {
-  colors:  { ice: '#000080', tropical: '#ff4446', iceTrend: '#a9dfdf', tropicalTrend: '#fac6c2', text: '#333333', muted: '#666666', axis: '#4c4c4c', grid: '#e5e5e5' },
-  yearly:  { lineWidth: 1, lineOpacity: 0.3, dotRadius: 1.2 },
+  colors:  { ice: '#000080', tropical: '#ff4446', iceTrend: '#a9dfdf', tropicalTrend: '#fac6c2', ...COLORS },
+  yearly:  { lineWidth: 0, lineOpacity: 0.3, dotRadius: 2 },
   average: { lineWidth: 4.5 },
   trend:   { lineWidth: 10, ahead: 5 },
-  grid:    { lineWidth: 0.6 },
+  grid:    { ...GRID },
   note:    { lineWidth: 0.5, dotSize: 2.6 },
 };
 const PARTS = {
   yearly:  { label: 'Jednotlivé roky', colors: ['ice', 'tropical'], fields: { lineWidth: 'tloušťka čáry', lineOpacity: 'krytí čáry', dotRadius: 'poloměr bodu' } },
   average: { label: 'Klouzavé průměry', colors: ['ice', 'tropical'], fields: { lineWidth: 'tloušťka čáry' } },
   trend:   { label: 'Trendy', colors: ['iceTrend', 'tropicalTrend'], fields: { lineWidth: 'tloušťka čáry', ahead: 'pokračování (roky)' } },
-  grid:    { label: 'Mřížka', colors: ['grid'], fields: { lineWidth: 'tloušťka linky' } },
+  grid:    GRID_PART,
   note:    { label: 'Poznámky', colors: ['axis'], fields: { lineWidth: 'tloušťka čáry', dotSize: 'velikost bodu' } },
 };
 const SPACES = {
   top:   { label: 'nad grafem', own: 4 },
-  axis:  { label: 'popisky pod osou X', own: 8 },
-  left:  { label: 'popisky od osy Y', own: 8, a4: 6 },
+  ...AXIS_SPACES,
   right: { label: 'místo vpravo', own: 14 },
 };
 
@@ -81,11 +81,11 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
   const high = d => Math.max(d.ice, d.tropical), most = d3.max(data, high), ticks = d3.ticks(0, most, 4), topTick = ticks[ticks.length - 1];
   const yAxis = { tickValues: ticks, tickFormat: String };
   const margin = {
-    top: space.top, right: space.right, bottom: Math.round(space.axis + size('axis-x', sizes.axis)),
+    top: space.top, right: space.right, bottom: axisHeight(space, theme, size('axis-x', sizes.axis)),
     left: dv.axis.yWidth(d3.scaleLinear([0, most], [0, 1]), yAxis, theme),
   };
   const end = trend ? last.year + CFG.trend.ahead : last.year;
-  const x = d3.scaleLinear([Math.floor(data[0].year / 5) * 5, Math.ceil(end / 5) * 5], [0, width - margin.left - margin.right]);
+  const x = d3.scaleLinear([data[0].year, end], [space.sides, width - margin.left - margin.right - space.sides]);
 
   // The notes' widths first: the scale leaves room for the labels above the years under them, and for the legend in the corner.
   const room = height - margin.top - margin.bottom;
@@ -98,7 +98,7 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
   const taken = [...data.map(d => ({ from: x(d.year - 1), to: x(d.year + 1), value: high(d) })),
     ...records.map(r => ({ from: x(r.year), to: x(r.year) + 18 + r.width, value: r.value, text: true })),
     { from: x(end), to: Infinity, value: topTick }];   // the top grid line too
-  const legendAt = key.left - margin.left, legendTo = Math.max(0, key.height - margin.top);
+  const legendAt = key ? key.left - margin.left : Infinity, legendTo = key ? Math.max(0, key.height - margin.top) : 0;
   const labels = !notes ? [] : lineLabels();
   const need = t => Math.max(0, t.to > legendAt && legendTo + (t.text ? sizeOf(records[0].id) : 0), ...labels.filter(l => t.to > l.left && t.from < l.left + l.width).map(l => l.need));
   const reach = d3.max(taken, t => t.value / (1 - Math.min(0.5, need(t) / room)));
@@ -109,7 +109,7 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
     const free = share => d3.least(data.filter(d => !records.some(r => d.year >= r.year && x(d.year) < x(r.year) + 18 + r.width)), d => Math.abs(d.year - data[0].year - share * (data.length - 1)))?.year;
     const [trendYear, averageYear] = [free(0.2), free(0.28)], list = [];
     const add = (id, text, year, value, left) => {
-      const width = widthOf(text, id), height = 1.9 * sizeOf(id), top = left + width > legendAt - 8 ? legendTo : 0;
+      const width = widthOf(text, id), height = 1.9 * sizeOf(id) + CFG.yearly.dotRadius, top = left + width > legendAt - 8 ? legendTo : 0;
       list.push({ id, text, year, value, left, width, height, top, need: top + height });
     };
     if (trend) add('trend', `Trend za období ${trend.ice.from}–${trend.ice.to}`, trendYear, trend.ice.at(trendYear), x(trendYear) - 24);
@@ -117,17 +117,12 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
     if (list.length === 2) list[1].need = Math.max(list[1].need, list[0].need + list[1].height);
     return list;
   }
-  const { g, W, H, m, xAxis } = dv.plot(plot, { width, height: room, y, margin, yAxis }, theme);
+  const p = dv.plot(plot, { width, height: room, y, margin, yAxis }, theme), { g, W, H, m } = p;
 
-  const named = dv.axis.years(x, W, narrow ? 40 : 60), [first, until] = x.domain();
-  xAxis(x, { gridLines: true, tickValues: [...new Set([...d3.range(first, until + 1, 5), ...named])], tickFormat: d => (named.includes(d) ? `${d}` : '') });
-  d3.select(plot).selectAll('.dv-axis .tick line').attr('stroke', colors.grid).attr('stroke-width', CFG.grid.lineWidth);
-  const across = d3.select(plot).select('.dv-axis--x');
-  across.selectAll('.tick line').attr('y2', y(topTick) - H);
-  across.selectAll('.tick text').attr('y', space.axis);
+  drawAxes(plot, p, x, { space, theme, narrow, cfg: CFG });
 
   const path = (part, color, points, w) => g.append('path').attr('data-part', part).attr('d', d3.line()(points)).attr('fill', 'none')
-    .attr('stroke', color).attr('stroke-width', w).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round');
+    .attr('stroke', w ? color : 'none').attr('stroke-width', w).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round');
 
   if (trend) KINDS.forEach(kind => {
     const { from, to, at } = trend[kind], color = colors[`${kind}Trend`], w = CFG.trend.lineWidth;
@@ -143,12 +138,7 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
   if (smoothed.length) KINDS.forEach(kind => path('average', colors[kind], smoothed.map(d => [x(d.year), y(average[kind].get(d.year))]), CFG.average.lineWidth)
     .attr('data-delay', x(2) - x(0)));
 
-  const areas = [
-    { path: 'inner.top', x: m.left, y: 0, w: W, h: m.top, axis: 'y', sign: 1 },
-    { path: 'inner.left', x: m.left - space.left, y: m.top, w: space.left, h: H, axis: 'x', sign: 1 },
-    { path: 'inner.axis', x: m.left, y: m.top + H, w: W, h: space.axis, axis: 'y', sign: -1 },
-    { path: 'inner.right', x: m.left + W, y: m.top, w: space.right, h: H, axis: 'x', sign: -1 },
-  ];
+  const areas = [...axisAreas(p, space, theme), { path: 'inner.right', x: m.left + W, y: m.top, w: space.right, h: H, axis: 'x', sign: -1 }];
   if (!notes) return areas;
 
   const px = (left, top) => ({ x: `${left}px`, y: `${top}px` }), list = [];
@@ -156,7 +146,7 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
   let below = Infinity;
   [...labels].reverse().forEach(({ id, text, year, value, left, width, height, top }) => {
     const s = sizeOf(id), under = d3.min(taken.filter(t => t.to > left && t.from < left + width), t => y(t.value) - (t.text ? s / 2 : 0)) ?? H;
-    const level = Math.max(top - m.top + s / 2, Math.min(under - 0.9 * s, below));
+    const level = Math.max(top - m.top + s / 2, Math.min(under - 0.9 * s - CFG.yearly.dotRadius, below));
     below = level - height;
     list.push({
       ...arrow, id, with: id === 'trend' ? 'trend' : 'average', lines: [`**${text}**`], fontSize: s, color: colors.axis, at: px(left, level),
@@ -190,7 +180,7 @@ export default {
   parse: d => ({ dataset: DATASETS.find(s => s.stanice === d.stanice).id, year: +d.rok, tropical: +d.tropicke_dny, ice: +d.ledove_dny }),
   years: data => data.map(d => ({ year: d.year, label: `${d.year}` })),
   defaultTo: data => data[data.length - 1].year,
-  view, legend, legendAt: 'corner', draw, cfg: CFG, parts: PARTS, spaces: SPACES,
+  view, legend, legendAt: 'corner', space: { slide: { 'chart.right': 146 } }, draw, cfg: CFG, parts: PARTS, spaces: SPACES,
   colorNames: { ice: 'Ledové dny', tropical: 'Tropické dny', iceTrend: 'Trend ledových dní', tropicalTrend: 'Trend tropických dní' },
   animation: [
     { draw: ['yearly', 'average'], length: 6 },

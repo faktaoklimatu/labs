@@ -16,14 +16,15 @@
 - A chart is one file in its app (examples: `teplotni-infografiky-cr/prumerna-rocni-teplota.js`, `tropicke-a-ledove-dny.js`). What it must export is described at the top of `chartmaker/chartmaker.js`. Add it to `charts` in the app's `index.html`: the app's start page shows all of them (`gallery.js`), `?graf=<id>` opens one.
 - Every note in a chart has an `id` and an `at`, and is drawn with `annotate`, so it can be moved by hand.
 - A chart names its colours once, in `cfg.colors`; everything else refers to them by name. `text`, `muted`, `axis` and `grid` are in every chart (`UNIVERSAL` in `panel.js`), the others need a name in `colorNames`.
+- Axes and grid are the same in all charts of an app (example: `teplotni-infografiky-cr/axes.js`).
 - Marks carry `data-part`, a name from the chart's `parts`: clicking one opens its colours and `cfg` values, the eye in Prvky grafu hides it with its legend item. A note about a part names it in `with` and goes away with it. The axes' lines and labels are marked for every chart (`grid`, `axis`).
 - `data-with` names the part a mark appears with in the animation.
 - `data-delay` on a line: how many px it is drawn behind the others, for averages that need the years after.
 - `animation` lists the steps in order: `draw` (lines, left to right), `show` (fade in), `notes` (by `id`), `length` relative to the other steps. Every chart needs it.
-- Optional: `legendAt: 'corner'`, a legend beside the chart's top instead of above it (`draw` gets its size and keeps the marks clear of it), `carousel`, the pages of the 3:4 carousel (without it the view is greyed out), and `datasets`, to choose from in Data.
+- Optional: `legendAt: 'corner'`, a legend over the chart's top right corner instead of above it (`draw` gets its size and keeps the marks clear of it), `carousel`, the pages of the 3:4 carousel (without it the view is greyed out), and `datasets`, to choose from in Data.
 - Spaces inside the chart are the chart's `spaces`, never numbers in `draw`; `draw` returns them as boxes, so they can be dragged (`space-editor.js`).
 - Numbers in the default title and subtitle are values, `{narust-teploty}`, listed in `view().values`; null when the chart has none for the chosen years.
-- "Kopírovat úpravy" gives JSON with only what was changed. `cfg`, `styles`, `moves`, `hidden`, `title` and `subtitle` belong in the chart's file, `slide`, `a4`, `social`, `custom` and `customTall` (custom size, portrait) in the `space` of `FORMATS`, except `inner.*`: those belong in the chart's `spaces`.
+- "Kopírovat úpravy" gives JSON with only what was changed. `cfg`, `styles`, `moves`, `hidden`, `title` and `subtitle` belong in the chart's file, `slide`, `a4`, `social`, `custom` and `customTall` (custom size, portrait) in the chart's `space`, or in the `space` of `FORMATS` when they are meant for all charts, except `inner.*`: those belong in the chart's `spaces`.
 
 ## Data
 

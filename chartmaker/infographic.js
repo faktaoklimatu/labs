@@ -13,7 +13,7 @@ import { italicFamily, patchText, wholeSize, wordStyles, countWords } from './te
 
 const LINE = 1.25, CAP = 0.73;   // line height and cap height, in em
 const LOGO = { height: 30, rise: 6, gap: 24, symbol: 34 };   // it stands a little above the title's capitals
-const LEGEND = { gap: 6, item: 18, row: 1.7 };   // row in em
+const LEGEND = { gap: 6, item: 18, row: 1.7, around: 6 };   // row in em; around: of its background
 
 export function drawInfographic(parent, { chart, view, format, texts, styles, moves, colorOf, notes, hidden = [], logo, page = {} }) {
   const dv = window.dataviz;
@@ -85,6 +85,7 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   // The chart's area: the legend on top, the chart under it.
   const left = padding.left + inset.left, right = W - padding.right - inset.right, areaTop = y;
   const charted = page.chart !== false, items = charted ? chart.legend(view).filter(i => (i.parts ?? [i.part]).some(p => !hidden.includes(p))) : [];
+  const { over, column, background, ...moved } = format.space.legend, legend = svg.append('g').attr('data-legend', '');
   let key = null;
   if (items.length) {
     const entries = items.map(item => {
@@ -92,14 +93,14 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
       const label = dv.typo(item.label), text = chunks(label, id, base).reduce((s, c, i) => s + c.width + (i ? dv.measure(' ', base.size, base.family) : 0), 0);
       return { item, id, base, label, width: base.size + LEGEND.gap + text };
     });
-    // In the corner: one under another, the longest one up to the right edge. The chart starts beside them, at the same height.
-    const cornered = chart.legendAt === 'corner', from = cornered ? Math.max(left, right - Math.max(...entries.map(e => e.width))) : left, top = y;
+    // In the corner: the longest item up to the right edge. Over the chart: the chart starts at the same height.
+    const from = chart.legendAt === 'corner' ? Math.max(left, right - Math.max(...entries.map(e => e.width))) : left, top = y;
     let x = from, row = 0;
     entries.forEach(({ item, id, base, label, width }) => {
       const mark = base.size;
-      if (row && (cornered || x + width > right)) { x = from; y += row * LEGEND.row; row = 0; }
+      if (row && (column || x + width > right)) { x = from; y += row * LEGEND.row; row = 0; }
       row = Math.max(row, base.size);
-      const entry = svg.append('g').attr('data-part', item.part ?? null);
+      const entry = legend.append('g').attr('data-part', item.part ?? null);
       dv.legend.mark(entry.append('g').attr('transform', `translate(${x},${y + (CAP * base.size - mark) / 2})`), item.mark, item.color, mark);
       element(id, base, x + mark + LEGEND.gap, 'start', entry).attr('y', y + CAP * base.size).text(label);
       x += width + LEGEND.item;
@@ -107,7 +108,7 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
     y += CAP * row;
     areas.push({ kind: 'gap', path: 'chart.legend', x: from, y, w: right - from, h: inset.legend, axis: 'y', sign: 1 });
     y += inset.legend;
-    if (cornered) { key = { left: from - left, height: y - top }; y = top; }
+    if (over) { key = { left: from - left, height: y - top }; y = top; }
   }
 
   // The foot: 'full' as in the A4 infographics (licence and web at the left, source at the right), 'short' with the source,
@@ -156,6 +157,12 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
     d3.select(this).selectAll('text').attr('data-text', `note-${this.getAttribute('data-dv-annotation')}`);
   });
   svg.selectAll('text[data-text]').each(function () { if (!this.__words) patchText(this, styles, colorOf); });
+  // The legend goes over the chart, and where the user put it.
+  legend.raise().attr('transform', moved.x || moved.y ? `translate(${moved.x},${moved.y})` : null);
+  if (background && items.length) {
+    const b = legend.node().getBBox(), a = LEGEND.around;
+    legend.insert('rect', ':first-child').attr('x', b.x - a).attr('y', b.y - a).attr('width', b.width + 2 * a).attr('height', b.height + 2 * a).attr('fill', theme.color.ui.background);
+  }
   // dataviz loads export fonts by the families of <text>s, not of the runs in them: an empty one asks for each italic.
   new Set(svg.selectAll('tspan[font-family*=" Italic"]').nodes().map(n => n.getAttribute('font-family')))
     .forEach(family => svg.append('text').attr('font-family', family));

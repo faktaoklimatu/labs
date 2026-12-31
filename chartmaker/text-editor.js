@@ -129,7 +129,7 @@ export function textEditor(canvas, { colors, change, reset, selected }) {
   // On the whole page: a click anywhere beside the infographic ends the selection, only one in the panel does not.
   document.addEventListener('mousedown', e => {
     if (!on || bar.contains(e.target) || e.target.closest('.cm-handles, .cm-panel')) return;
-    const el = e.target.closest('text[data-text]') ?? e.target.closest('[data-dv-annotation]')?.querySelector('text');   // or its arrow
+    const el = e.target.closest('text[data-text]') ?? e.target.closest('[data-dv-annotation], .cm-canvas [data-legend]')?.querySelector('text');   // or its arrow, or the legend's marks
     if (!el) { const part = canvas.contains(e.target) && partAt(e); selection = part ? { part } : null; refresh(); return; }
     e.preventDefault();
     document.activeElement?.blur();
