@@ -43,7 +43,7 @@ export const FORMATS = {
     space: { padding: { top: 28, bottom: 24, left: 28, right: 28 }, gaps: { title: 18, subtitle: 20 }, chart: { legend: 24, bottom: 16, left: 0, right: 0 } } },
   a4:     { label: 'A4', hint: 'tisk', width: 842, height: 595.3, scale: 3508 / 842, logo: false, narrow: false, pdf: [841.89, 595.28],
     text: { title: 26, subtitle: 16, legend: 12, axis: 12, source: 10 },
-    space: { padding: { top: 32, bottom: 28, left: 32, right: 32 }, gaps: { title: 18, subtitle: 20 }, chart: { legend: 28, bottom: 20, left: 0, right: 0 } } },
+    space: { padding: { top: 33, bottom: 24, left: 37, right: 37 }, gaps: { title: 28, subtitle: 47 }, chart: { legend: 12, bottom: 62, left: 0, right: 0 } } },
   social: { label: '3:4', hint: 'sociální sítě', width: 540, height: 720, scale: 2, logo: true, narrow: true, pdf: [540, 720],
     text: { title: 27, subtitle: 17, legend: 13, axis: 13, source: 12 },
     space: { padding: { top: 28, bottom: 24, left: 24, right: 24 }, gaps: { title: 18, subtitle: 20 }, chart: { legend: 24, bottom: 20, left: 0, right: 0 } } },
