@@ -22,7 +22,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - run: rsync -a --exclude='.*' --exclude='*.md' --exclude=/dataviz --exclude=/site ./ site/
+        with:
+          submodules: true
+          ssh-key: ${{ secrets.DATAVIZ_DEPLOY_KEY }}
+          persist-credentials: false
+      - run: rsync -a --exclude='.*' --exclude='*.md' --include='/dataviz/dist/' --include='/dataviz/fonts/' --include='/dataviz/geo/' --exclude='/dataviz/*' --exclude=/site ./ site/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
