@@ -1,8 +1,9 @@
 /* The whole infographic as one live SVG: title, subtitle, legend, chart, source, logo.
  *
- * drawInfographic(parent, { chart, view, format, texts: { title, subtitle, source }, styles, moves, colorOf, notes, logo, page }) → { svg, areas }
+ * drawInfographic(parent, { chart, view, format, texts: { title, subtitle, source }, styles, moves, colorOf, notes, hidden, logo, page }) → { svg, areas }
  *   logo     the logo as an <svg>, or null for none: two-line in the top right corner, or for the foot 'symbol' only its circle
  *   format   an entry of FORMATS: size, text sizes, spaces, `line` height when it is not the usual one
+ *   hidden   names of the parts to leave out; the scales and spaces stay as they are with them
  *   page     of a carousel: { chart: false } leaves out the chart and its legend
  *   areas    the spaces as boxes, see space-editor.js; kind: 'padding' | 'gap' | 'chart' | 'inner'
  * Every text carries data-text, the id its styles refer to.
@@ -14,7 +15,7 @@ const LINE = 1.25, CAP = 0.73;   // line height and cap height, in em
 const LOGO = { height: 30, rise: 6, gap: 24, symbol: 34 };   // it stands a little above the title's capitals
 const LEGEND = { gap: 6, item: 18, row: 1.7 };   // row in em
 
-export function drawInfographic(parent, { chart, view, format, texts, styles, moves, colorOf, notes, logo, page = {} }) {
+export function drawInfographic(parent, { chart, view, format, texts, styles, moves, colorOf, notes, hidden = [], logo, page = {} }) {
   const dv = window.dataviz;
   const { width: W, height: H, text: sizes, space: { padding, gaps, chart: inset } } = format;
   const size = (id, fallback) => wholeSize(styles, id, fallback);
@@ -83,7 +84,7 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
 
   // The chart's area: the legend on top, the chart under it.
   const left = padding.left + inset.left, right = W - padding.right - inset.right, areaTop = y;
-  const charted = page.chart !== false, items = charted ? chart.legend(view) : [];
+  const charted = page.chart !== false, items = charted ? chart.legend(view).filter(i => (i.parts ?? [i.part]).some(p => !hidden.includes(p))) : [];
   let key = null;
   if (items.length) {
     const entries = items.map(item => {
@@ -148,7 +149,9 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   if (charted) plot.selectChild('svg').attr('x', box.x).attr('y', box.y).attr('width', box.w).attr('height', box.h).attr('overflow', 'visible');
   plot.selectAll('.dv-axis--y text').attr('data-text', 'axis-y');
   plot.selectAll('.dv-axis--x text').attr('data-text', 'axis-x').attr('font-size', size('axis-x', sizes.axis));
-  plot.selectAll('.dv-axis text').attr('fill', colors.axis ?? colors.muted);
+  plot.selectAll('.dv-axis text').attr('fill', colors.axis ?? colors.muted).attr('data-part', 'axis');
+  plot.selectAll('.dv-axis line').attr('data-part', 'grid');
+  hidden.forEach(part => plot.selectAll(`[data-part="${part}"], [data-with="${part}"]`).remove());
   plot.selectAll('[data-dv-annotation]').each(function () {
     d3.select(this).selectAll('text').attr('data-text', `note-${this.getAttribute('data-dv-annotation')}`);
   });

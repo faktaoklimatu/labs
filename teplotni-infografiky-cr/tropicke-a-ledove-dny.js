@@ -17,8 +17,8 @@ const PARTS = {
   yearly:  { label: 'Jednotlivé roky', colors: ['ice', 'tropical'], fields: { lineWidth: 'tloušťka čáry', lineOpacity: 'krytí čáry', dotRadius: 'poloměr bodu' } },
   average: { label: 'Klouzavé průměry', colors: ['ice', 'tropical'], fields: { lineWidth: 'tloušťka čáry' } },
   trend:   { label: 'Trendy', colors: ['iceTrend', 'tropicalTrend'], fields: { lineWidth: 'tloušťka čáry', ahead: 'pokračování (roky)' } },
-  grid:    { label: 'Osy a mřížka', colors: ['grid', 'axis'], fields: { lineWidth: 'tloušťka linky' } },
-  note:    { label: 'Čáry poznámek', colors: ['axis'], fields: { lineWidth: 'tloušťka čáry', dotSize: 'velikost bodu' } },
+  grid:    { label: 'Mřížka', colors: ['grid'], fields: { lineWidth: 'tloušťka linky' } },
+  note:    { label: 'Poznámky', colors: ['axis'], fields: { lineWidth: 'tloušťka čáry', dotSize: 'velikost bodu' } },
 };
 const SPACES = {
   top:   { label: 'nad grafem', own: 4 },
@@ -69,9 +69,10 @@ function view(data, from, to, { kde, mesto, web }) {
   };
 }
 
+const LINES = ['yearly', 'average'];
 const legend = () => [
-  { id: 'ledove', label: 'Počet ledových dní (celý den byla teplota pod 0 °C)', color: CFG.colors.ice, mark: 'dot', part: 'yearly' },
-  { id: 'tropicke', label: 'Počet tropických dní (teplota vystoupala nad 30 °C)', color: CFG.colors.tropical, mark: 'dot', part: 'yearly' },
+  { id: 'ledove', label: 'Počet ledových dní (celý den byla teplota pod 0 °C)', color: CFG.colors.ice, mark: 'dot', part: 'yearly', parts: LINES },
+  { id: 'tropicke', label: 'Počet tropických dní (teplota vystoupala nad 30 °C)', color: CFG.colors.tropical, mark: 'dot', part: 'yearly', parts: LINES },
 ];
 
 function draw(plot, v, { width, height, theme: base, space, notes, narrow, size, sizes, legend: key, annotate }) {
@@ -120,8 +121,7 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
 
   const named = dv.axis.years(x, W, narrow ? 40 : 60), [first, until] = x.domain();
   xAxis(x, { gridLines: true, tickValues: [...new Set([...d3.range(first, until + 1, 5), ...named])], tickFormat: d => (named.includes(d) ? `${d}` : '') });
-  const axes = d3.select(plot).selectAll('.dv-axis').attr('data-part', 'grid');
-  axes.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-width', CFG.grid.lineWidth);
+  d3.select(plot).selectAll('.dv-axis .tick line').attr('stroke', colors.grid).attr('stroke-width', CFG.grid.lineWidth);
   const across = d3.select(plot).select('.dv-axis--x');
   across.selectAll('.tick line').attr('y2', y(topTick) - H);
   across.selectAll('.tick text').attr('y', space.axis);
@@ -159,7 +159,7 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
     const level = Math.max(top - m.top + s / 2, Math.min(under - 0.9 * s, below));
     below = level - height;
     list.push({
-      ...arrow, id, lines: [`**${text}**`], fontSize: s, color: colors.axis, at: px(left, level),
+      ...arrow, id, with: id === 'trend' ? 'trend' : 'average', lines: [`**${text}**`], fontSize: s, color: colors.axis, at: px(left, level),
       from: 'free', start: px(x(year), level + 0.95 * s), target: { x: year, y: value }, bezier: [0, 0, 1, 1], head: 'dot', gap: 0,
     });
   });
@@ -172,7 +172,7 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
     });
     const beside = left + 17 + width <= edge && !crossed;
     list.push({
-      ...arrow, id, lines: [`**${days(value, kind)}**`, `**v roce ${year}**`], fontSize: s, color: colors[kind],
+      ...arrow, id, with: 'yearly', lines: [`**${days(value, kind)}**`, `**v roce ${year}**`], fontSize: s, color: colors[kind],
       target: { x: year, y: value }, at: beside ? px(left + 17, top) : px(Math.min(left - 6, edge - width), top - 13 - 1.55 * s),
       from: 'free', start: beside ? px(left + 14, top) : px(left, top - 10), bezier: [0, 0, 1, 1], head: 'none', gap: 4, background: false,
     });

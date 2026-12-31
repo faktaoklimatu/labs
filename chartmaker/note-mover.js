@@ -26,7 +26,7 @@ export function annotate(g, list, place, moves, theme) {
       ...(m.curve && { curve: m.curve }),
     };
   }), place, {}, theme);
-  list.forEach(a => a.part && g.select(`[data-dv-annotation="${a.id}"]`).attr('data-part', a.part));
+  list.forEach(a => g.select(`[data-dv-annotation="${a.id}"]`).attr('data-part', a.part ?? null).attr('data-with', a.with ?? null));
 }
 
 const LABELS = { text: 'Posunout poznámku', start: 'Začátek šipky', c1: 'Ohyb šipky', c2: 'Ohyb šipky', target: 'Hrot šipky' };

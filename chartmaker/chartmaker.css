@@ -127,9 +127,15 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 
 /* Advanced edits: the panel */
 .cm-panel h3 { margin: 12px 0 4px; font-size: 11px; font-weight: 400; color: #53616e; }
-.cm-parts { display: flex; flex-direction: column; }
-.cm .cm-parts button { padding: 5px 6px; border: 0; border-bottom: 1px solid #e8ecf1; border-radius: 0; text-align: left; }
-.cm .cm-parts button:hover { background: #eaf2fc; }
+.cm-part { display: flex; border-bottom: 1px solid #e8ecf1; }
+.cm .cm-part button { padding: 5px 0; border: 0; border-radius: 0; background: none; text-align: left; }
+.cm .cm-part button:first-child { flex: 1; }
+.cm-part:hover { background: #eaf2fc; }
+.cm .cm-part .cm-eye { display: flex; align-items: center; padding: 0 4px; color: #8694a2; }
+.cm .cm-part .cm-eye:hover { color: #0050ae; }
+.cm-part--hidden button:first-child { opacity: .5; }
+.cm .cm-part--hidden .cm-eye { color: #3a3a45; }
+.cm-part:not(.cm-part--hidden) .cm-eye-off { display: none; }
 .cm-field { display: flex; align-items: center; gap: 6px; min-height: 28px; }
 .cm-field { margin: 0 -6px; padding: 0 6px; border-radius: 4px; transition: background .6s; }
 .cm-field--moving { background: #dcebfd; transition: none; }

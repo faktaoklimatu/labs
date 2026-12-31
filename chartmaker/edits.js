@@ -5,6 +5,7 @@
  *                      target 'cfg' (chart.cfg) or a format (its spaces); path 'average.lineWidth'.
  *                      The values are written straight into those objects, where the drawing reads them
  *   styles, moves      as in text-styles.js and note-mover.js; assign to change
+ *   hidden             names of the parts that are not drawn; assign to change
  *   any()              is anything changed?
  *   clear()            back to the chart's own
  *   changes()          only what is changed, for the chart's file
@@ -29,7 +30,8 @@ function fromSidebar(chart, storage) {
 
 export function openEdits(chart, spaces, storage) {
   const STORE = `cm-edits:${chart.id}`, targets = { cfg: chart.cfg, ...spaces }, own = structuredClone(targets);
-  let values = {}, styles = chart.styles, moves = chart.moves;
+  const ownHidden = chart.hidden ?? [];
+  let values = {}, styles = chart.styles, moves = chart.moves, hidden = ownHidden;
 
   const write = (target, path, value) => {
     const keys = path.split('.'), last = keys.pop();
@@ -38,7 +40,7 @@ export function openEdits(chart, spaces, storage) {
     else (values[target] ??= {})[path] = value;
   };
   const save = () => {
-    try { storage.setItem(STORE, JSON.stringify({ values, styles: same(styles, chart.styles) ? undefined : styles, moves: same(moves, chart.moves) ? undefined : moves })); }
+    try { storage.setItem(STORE, JSON.stringify({ values, styles: same(styles, chart.styles) ? undefined : styles, moves: same(moves, chart.moves) ? undefined : moves, hidden: same(hidden, ownHidden) ? undefined : hidden })); }
     catch (e) { /* no storage: the edits last until the page is closed */ }
   };
 
@@ -49,6 +51,7 @@ export function openEdits(chart, spaces, storage) {
     }
     styles = kept.styles ?? styles;
     moves = filled(kept.moves ?? moves);
+    hidden = kept.hidden ?? hidden;
   } catch (e) { /* the chart's own */ }
 
   return {
@@ -62,13 +65,16 @@ export function openEdits(chart, spaces, storage) {
     set styles(next) { styles = next; save(); },
     get moves() { return moves; },
     set moves(next) { moves = filled(next); save(); },
-    any: () => Object.keys(filled(values)).length > 0 || !same(styles, chart.styles) || !same(moves, chart.moves),
+    get hidden() { return hidden; },
+    set hidden(next) { hidden = [...next].sort(); save(); },
+    any: () => Object.keys(filled(values)).length > 0 || !same(styles, chart.styles) || !same(moves, chart.moves) || !same(hidden, ownHidden),
     clear() {
       for (const [target, all] of Object.entries(values)) for (const path of Object.keys(all)) write(target, path, at(own[target], path));
       styles = chart.styles;
       moves = chart.moves;
+      hidden = ownHidden;
       save();
     },
-    changes: () => ({ chart: chart.id, ...filled(values), ...(!same(styles, chart.styles) && { styles }), ...(!same(moves, chart.moves) && { moves }) }),
+    changes: () => ({ chart: chart.id, ...filled(values), ...(!same(styles, chart.styles) && { styles }), ...(!same(moves, chart.moves) && { moves }), ...(!same(hidden, ownHidden) && { hidden }) }),
   };
 }

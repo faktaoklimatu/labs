@@ -14,21 +14,25 @@
  *     view(data, from, to, dataset)  → { title, subtitle, values, alt, rows (for the CSV), … } everything that depends on the years.
  *                           title and subtitle may hold values, see values.js. Its web, if any, wins over the chart's
  *     web                   the page about it, for the foot of A4
- *     legend(view)          → [{ id, label, color, mark, part }], marks of dataviz.legend.mark
+ *     legend(view)          → [{ id, label, color, mark, part, parts }], marks of dataviz.legend.mark. parts: all it explains, when it is
+ *                           more than its part; an item goes when all of them are hidden
  *     legendAt              optional: 'corner', the top right one. The chart then starts beside the legend, not under it
  *     draw(plot, view, { width, height, theme, space, notes, narrow, size, sizes, legend, annotate }) → areas
  *                           appends one <svg> of width × height, returns its spaces as boxes (space-editor.js, in its own px).
  *                           space: { key of spaces: px }; sizes: the format's text sizes;
  *                           legend: { left, height } of the one in the corner, which the marks have to stay clear of;
  *                           size(id, px): a text's size after the user's changes; annotate(g, list, place): dataviz.annotations,
- *                           each note with an id and `at`, moved where the user put it. Marks carry data-part
+ *                           each note with an id and `at`, moved where the user put it.
+ *                           Marks carry data-part; `with` of a note, the part it goes away with
  *     cfg                   look values. cfg.colors: the chart's colours by name (text: the title, muted: subtitle and legend, axis: the axes' labels, else muted)
  *     colorNames            what the chart's own colours are called; the names of the others are in panel.js
- *     parts                 { name: { label, colors, fields: { key of cfg[name]: label } } } what can be picked in the chart
+ *     parts                 { name: { label, colors, fields: { key of cfg[name]: label } } } what can be picked in the chart and hidden.
+ *                           grid: the axes' lines; their labels are a part of every chart, axis
  *     spaces                { key: { label, own, [format] } } spaces inside the chart, px: own, or the format's
  *     animation             steps in which the chart appears, see animation.js
  *     carousel              optional: pages of the 3:4 carousel, [{ chart: false }] for one without the chart
  *     styles                styles of single texts, see text-styles.js
+ *     hidden                optional: parts hidden at first
  *     moves                 { format: { note id: move } }, see note-mover.js
  *   }
  */
@@ -186,7 +190,7 @@ export async function chartmaker(root, chart, { name }) {
     try {
       drawn?.svg.remove();
       const draw = (parent, page) => drawInfographic(parent, {
-        chart, view: { ...v, alt: `${v.alt} ${text('subtitle', v)}` }, format: FORMATS[state.format], notes: state.notes, page, logo: showsLogo() ? (FORMATS[state.format].foot === 'symbol' ? symbol : logo).documentElement : null,
+        chart, view: { ...v, alt: `${v.alt} ${text('subtitle', v)}` }, format: FORMATS[state.format], notes: state.notes, hidden: edits.hidden, page, logo: showsLogo() ? (FORMATS[state.format].foot === 'symbol' ? symbol : logo).documentElement : null,
         colorOf, styles: forFormat(edits.styles, state.format), moves: edits.moves[state.format] ?? {},
         texts: { title: text('title', v), subtitle: text('subtitle', v), source: source.nazev },
       });

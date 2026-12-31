@@ -13,6 +13,9 @@ const TEXTS = {
   source: 'Zdroj dat', credit: 'Autor grafiky', licence: 'Licence', web: 'Odkaz na web',
 };
 export const UNIVERSAL = { text: 'Nadpis', muted: 'Vedlejší text', axis: 'Popisky os', grid: 'Mřížka' };
+const AXIS = { label: UNIVERSAL.axis, colors: ['axis'], fields: {} };   // a part of every chart
+const EYE = `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true">
+  <path d="M1.5 8C3 5.2 5.3 3.8 8 3.8s5 1.4 6.5 4.2c-1.5 2.8-3.8 4.2-6.5 4.2S3 10.8 1.5 8z"/><circle cx="8" cy="8" r="1.9"/><path class="cm-eye-off" d="M3 13L13 3"/></svg>`;
 export const SPACES = {
   'Okraje': { 'padding.top': 'nahoře', 'padding.bottom': 'dole', 'padding.left': 'vlevo', 'padding.right': 'vpravo' },
   'Mezery': { 'gaps.title': 'pod nadpisem', 'gaps.subtitle': 'pod podnadpisem', 'chart.legend': 'pod legendou', 'chart.bottom': 'pod grafem' },
@@ -29,6 +32,7 @@ const html = (tag, className, ...children) => {
 
 export function editPanel(root, { chart, edits, redraw, pick, areas, copy, revert }) {
   let built = null, syncers = [], areasShown = false;
+  const parts = { ...chart.parts, axis: AXIS };
 
   function button(text, onclick, className = '') {
     return Object.assign(html('button', className, text), { type: 'button', onclick });
@@ -102,7 +106,7 @@ export function editPanel(root, { chart, edits, redraw, pick, areas, copy, rever
     return details;
   }
   const partFields = name => {
-    const part = chart.parts[name];
+    const part = parts[name];
     return [...part.colors.map(c => color(c, part.colors.length === 1 ? 'barva' : undefined)), ...Object.entries(part.fields).map(([key, label]) => look(`${name}.${key}`, label))];
   };
 
@@ -110,25 +114,35 @@ export function editPanel(root, { chart, edits, redraw, pick, areas, copy, rever
     const shown = Object.assign(document.createElement('input'), { type: 'checkbox', checked: areasShown });
     shown.dataset.areas = '';
     shown.onchange = () => { areasShown = shown.checked; areas(areasShown); };
-    const list = html('div', 'cm-parts', ...Object.entries(chart.parts).map(([name, p]) => {
-      const b = button(p.label, () => pick(name));
-      b.dataset.pick = name;
-      return b;
-    }));
+    const partRow = name => {
+      const { label } = parts[name], b = button(label, () => pick(name)), isHidden = () => edits.hidden.includes(name);
+      const eye = button('', () => { edits.hidden = isHidden() ? edits.hidden.filter(p => p !== name) : [...edits.hidden, name]; redraw(); }, 'cm-eye');
+      b.dataset.pick = eye.dataset.eye = name;
+      eye.innerHTML = EYE;
+      const el = html('div', 'cm-part', b, eye);
+      syncers.push(() => {
+        el.classList.toggle('cm-part--hidden', isHidden());
+        eye.title = isHidden() ? 'Zobrazit' : 'Skrýt';
+        eye.setAttribute('aria-label', `${eye.title}: ${label}`);
+      });
+      return el;
+    };
+    // The chart's own ones first, then those every chart has.
+    const grouped = (all, make) => [
+      html('h3', '', 'Tento graf'), ...all.filter(name => !UNIVERSAL[name]).map(make),
+      html('h3', '', 'Texty, osy a mřížka'), ...all.filter(name => UNIVERSAL[name]).map(make),
+    ];
     const copyButton = button('Kopírovat úpravy', () => copy(copyButton)), revertButton = button('Vrátit vše', revert);
     copyButton.dataset.copy = revertButton.dataset.revert = '';
     const spacesButton = button('Vrátit rozestupy', () => { edits.resetAll(format); redraw(); });
     spacesButton.dataset.resetSpaces = '';
     syncers.push(() => { spacesButton.disabled = !edits.changedIn(format); });
-    const names = Object.keys(chart.cfg.colors);
     const groups = { ...SPACES, 'Uvnitř grafu': Object.fromEntries(Object.entries(chart.spaces).map(([key, s]) => [`inner.${key}`, s.label])) };
     syncers.push(() => { copyButton.disabled = revertButton.disabled = !edits.any(); });
     return [
       html('p', 'cm-hint', 'Klikněte v grafu na text, čáru nebo poznámku. Upravíte jen to, co jste vybrali.'),
-      section('Prvky grafu', list),
-      section('Barvy',
-        html('h3', '', 'Tento graf'), ...names.filter(c => !UNIVERSAL[c]).map(c => color(c)),
-        html('h3', '', 'Texty, osy a mřížka'), ...names.filter(c => UNIVERSAL[c]).map(c => color(c))),
+      section('Prvky grafu', ...grouped(Object.keys(parts), partRow)),
+      section('Barvy', ...grouped(Object.keys(chart.cfg.colors), name => color(name))),
       section('Rozestupy', html('label', 'cm-check', shown, 'Upravit myší v grafu'),
         html('p', 'cm-hint', 'Táhněte barevnou plochu. S klávesou Alt změníte i protější stranu, dvojklik vrátí původní hodnotu.'),
         ...Object.entries(groups).flatMap(([title, all]) => [html('h3', '', title), html('div', title === 'Okraje' || title === 'Odsazení grafu' ? 'cm-pairs' : '', ...Object.entries(all).map(([path, label]) => space(format, path, label)))]),
@@ -145,11 +159,11 @@ export function editPanel(root, { chart, edits, redraw, pick, areas, copy, rever
       out.push(section('Posun poznámky', html('div', 'cm-pairs', move(format, note, 0, 'doprava'), move(format, note, 1, 'dolů'))));
     }
     if (SPACE_OF[kind]) out.push(section('Mezera', ...Object.entries(SPACE_OF[kind]).map(([path, label]) => space(format, path, label))));
-    if (part && chart.parts[part]) out.push(section(id ? chart.parts[part].label : 'Vzhled', ...partFields(part)));
+    if (part && parts[part]) out.push(section(id ? parts[part].label : 'Vzhled', ...partFields(part)));
     const back = button('←', () => pick(null), 'cm-close');
     back.title = 'Zpět';
     back.setAttribute('aria-label', 'Zpět');
-    return [html('div', 'cm-picked', back, html('h2', '', id ? TEXTS[kind] ?? 'Text' : chart.parts[part].label)), ...out];
+    return [html('div', 'cm-picked', back, html('h2', '', id ? TEXTS[kind] ?? 'Text' : parts[part].label)), ...out];
   }
 
   return {

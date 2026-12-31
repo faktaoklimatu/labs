@@ -18,8 +18,8 @@ const PARTS = {
   average: { label: 'Klouzavý průměr', colors: ['average'], fields: { lineWidth: 'tloušťka čáry' } },
   trend:   { label: 'Trend', colors: ['trend'], fields: { lineWidth: 'tloušťka čáry', opacity: 'krytí' } },
   rise:    { label: 'Oteplení', colors: ['rise', 'riseArea'], fields: { lineWidth: 'tloušťka závorky', bracketDepth: 'hloubka závorky' } },
-  grid:    { label: 'Osy a mřížka', colors: ['grid', 'axis'], fields: { lineWidth: 'tloušťka linky', dash: 'délka čárky' } },
-  arrow:   { label: 'Šipka', colors: ['yearly'], fields: { lineWidth: 'tloušťka čáry', headSize: 'velikost hrotu' } },
+  grid:    { label: 'Mřížka', colors: ['grid'], fields: { lineWidth: 'tloušťka linky', dash: 'délka čárky' } },
+  arrow:   { label: 'Poslední rok', colors: ['yearly'], fields: { lineWidth: 'tloušťka čáry', headSize: 'velikost hrotu' } },
 };
 // Spaces inside the chart, px; `own` in every format that has none of its own.
 const SPACES = {
@@ -111,7 +111,6 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
   xAxis(x, { tickValues: dv.axis.years(x, W, narrow ? 48 : 60), tickFormat: String });
   d3.select(plot).selectAll('.dv-axis--x .tick line').attr('y1', space.ticks).attr('y2', space.ticks + theme.axis.tickSize);
   d3.select(plot).selectAll('.dv-axis--x .tick text').attr('y', space.ticks + theme.axis.tickSize + space.axis);
-  d3.select(plot).selectAll('.dv-axis').attr('data-part', 'grid');
   d3.select(plot).selectAll('.dv-axis--y .tick line')
     .attr('stroke', colors.grid).attr('stroke-width', CFG.grid.lineWidth).attr('stroke-dasharray', CFG.grid.dash);
 
