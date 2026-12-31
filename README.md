@@ -17,6 +17,15 @@ Then open http://localhost:4200/.
 
 `dataviz` is a submodule of a private repository, so cloning it needs access to the faktaoklimatu organisation.
 
+## Update data
+
+```sh
+python3 data/chmi-teplota/update.py
+node teplotni-infografiky-cr/test.mjs
+```
+
+The script prints every value that changed. ČHMÚ adds a month by about the 10th of the next one.
+
 ## Update dataviz
 
 ```sh

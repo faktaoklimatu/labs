@@ -8,6 +8,24 @@
 - State the source of all data, and the assumptions behind calculations.
 - The repository and site are public: no API keys, passwords or unpublished data.
 
+## Chart apps
+
+- `chartmaker/` is shared: form, preview, formats, downloads. It knows nothing about any one chart.
+- A chart is one file in its app (example: `teplotni-infografiky-cr/prumerna-rocni-teplota.js`). What it must export is described at the top of `chartmaker/chartmaker.js`.
+- Every note in a chart has an `id`.
+- `?dev=1` opens sliders for the chart's `cfg` and the text sizes. Paste the copied values into the code.
+
+## Data
+
+One folder per source in `data/`:
+
+- `raw/`: files as downloaded, never edited by hand
+- `zdroj.json`: name, links, licence, download date. Charts take the source line from here
+- `update.py`: downloads, checks and writes the clean CSV. No input, standard library only
+- the clean CSV, the only file charts read
+
+Averages, trends and other calculations belong in the chart's code, not in the CSV.
+
 ## Charts
 
 Use dataviz, don't write charts from scratch. Read `dataviz/AGENTS.md` first.

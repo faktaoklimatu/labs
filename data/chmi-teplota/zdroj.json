@@ -1,0 +1,8 @@
+{
+  "nazev": "ČHMÚ",
+  "popis": "Územní průměry teploty vzduchu, ČR a kraje, roční a měsíční, od roku 1961",
+  "stranka": "https://www.chmi.cz/namerena-data/historicka-data/uzemni-teplota-a-srazky",
+  "soubory": "https://opendata.chmi.cz/meteorology/products/regional_averages/temperature/",
+  "licence": "CC BY 4.0",
+  "stazeno": "2026-12-31"
+}
