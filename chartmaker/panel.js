@@ -1,0 +1,135 @@
+/* The panel of advanced edits: what is picked in the infographic, or with nothing picked its parts, colours and spaces.
+ *
+ * editPanel(root, { chart, edits, redraw, pick, areas, copy, revert }) → { show(selection, format) }
+ *   selection  { id, part } from text-editor.js, or null
+ *   pick(part or null), areas(on), copy(button), revert()   what its buttons do
+ */
+const TEXTS = {
+  title: 'Nadpis', subtitle: 'Podnadpis', legend: 'Legenda', note: 'Poznámka', 'axis-x': 'Popisky osy X', 'axis-y': 'Popisky osy Y',
+  source: 'Zdroj dat', credit: 'Autor grafiky', licence: 'Licence', web: 'Odkaz na web',
+};
+const SPACES = {
+  'Okraje': { 'padding.top': 'nahoře', 'padding.bottom': 'dole', 'padding.left': 'vlevo', 'padding.right': 'vpravo' },
+  'Mezery': { 'gaps.title': 'pod nadpisem', 'gaps.subtitle': 'pod podnadpisem', 'chart.legend': 'pod legendou', 'chart.bottom': 'pod grafem' },
+  'Odsazení grafu': { 'chart.left': 'vlevo', 'chart.right': 'vpravo' },
+};
+const SPACE_OF = { title: { 'gaps.title': 'pod nadpisem' }, subtitle: { 'gaps.subtitle': 'pod podnadpisem' }, legend: { 'chart.legend': 'pod legendou' } };
+const HEX = /^#?[0-9a-f]{6}$/i;
+
+const html = (tag, className, ...children) => {
+  const el = Object.assign(document.createElement(tag), { className });
+  el.append(...children);
+  return el;
+};
+
+export function editPanel(root, { chart, edits, redraw, pick, areas, copy, revert }) {
+  let built = null, syncers = [], areasShown = false;
+
+  function button(text, onclick, className = '') {
+    return Object.assign(html('button', className, text), { type: 'button', onclick });
+  }
+
+  // One value with its name; a changed one gets a button back to the chart's own.
+  function row(label, inputs, { sync, changed, reset }) {
+    const back = button('↺', () => { reset(); redraw(); }, 'cm-back');
+    back.title = 'Vrátit původní hodnotu';
+    back.setAttribute('aria-label', `Vrátit původní hodnotu: ${label}`);
+    syncers.push(() => { sync(); back.hidden = !changed(); });
+    return html('div', 'cm-field', html('span', '', label), back, ...inputs);
+  }
+
+  function number(label, { get, set, min = 0, max = 2000, step, ...rest }) {
+    const input = Object.assign(document.createElement('input'), { type: 'number', min, max, step });
+    input.setAttribute('aria-label', label);
+    input.oninput = () => { const v = input.valueAsNumber; if (v >= min && v <= max) { set(v); redraw(); } };
+    input.onblur = () => { input.value = get(); };
+    return row(label, [input], { ...rest, sync: () => { if (document.activeElement !== input || input.valueAsNumber !== get()) input.value = get(); } });
+  }
+
+  const setting = (target, path) => ({
+    get: () => edits.get(target, path), set: v => edits.set(target, path, v),
+    changed: () => edits.changed(target, path), reset: () => edits.reset(target, path),
+  });
+  const space = (format, path, label) => number(label, { ...setting(format, path), step: 1 });
+  const look = (path, label) => {
+    const value = edits.get('cfg', path);
+    return number(label, { ...setting('cfg', path), step: value < 1 ? 0.05 : value < 6 ? 0.1 : 1, ...(/opacity/i.test(path) && { max: 1 }) });
+  };
+
+  function color(name, label = chart.colorNames[name] ?? name) {
+    const { get, set, ...rest } = setting('cfg', `colors.${name}`);
+    const picker = Object.assign(document.createElement('input'), { type: 'color' }), text = Object.assign(document.createElement('input'), { type: 'text', maxLength: 7, spellcheck: false });
+    picker.setAttribute('aria-label', label);
+    text.setAttribute('aria-label', `${label}, kód barvy`);
+    picker.oninput = () => { set(picker.value); redraw(); };
+    text.oninput = () => { const v = text.value.trim(); if (HEX.test(v)) { set(`#${v.replace('#', '').toLowerCase()}`); redraw(); } };
+    text.onblur = () => { text.value = get(); };
+    return row(label, [picker, text], { ...rest, sync: () => { picker.value = get(); if (document.activeElement !== text) text.value = get(); } });
+  }
+
+  function move(format, note, axis, label) {
+    const own = () => edits.moves[format]?.[note] ?? {};
+    const get = () => own().text?.[axis] ?? 0;
+    const set = v => {
+      const text = [...(own().text ?? [0, 0])];
+      text[axis] = v;
+      edits.moves = { ...edits.moves, [format]: { ...edits.moves[format], [note]: { ...own(), text } } };
+    };
+    return number(label, { get, set, min: -2000, step: 1, changed: () => get() !== 0, reset: () => set(0) });
+  }
+
+  const section = (title, ...children) => html('section', '', html('h2', '', title), ...children);
+  const partFields = name => {
+    const part = chart.parts[name];
+    return [...part.colors.map(c => color(c, part.colors.length === 1 ? 'barva' : undefined)), ...Object.entries(part.fields).map(([key, label]) => look(`${name}.${key}`, label))];
+  };
+
+  function overview(format) {
+    const shown = Object.assign(document.createElement('input'), { type: 'checkbox', checked: areasShown });
+    shown.dataset.areas = '';
+    shown.onchange = () => { areasShown = shown.checked; areas(areasShown); };
+    const list = html('div', 'cm-parts', ...Object.entries(chart.parts).map(([name, p]) => {
+      const b = button(p.label, () => pick(name));
+      b.dataset.pick = name;
+      return b;
+    }));
+    const copyButton = button('Kopírovat úpravy', () => copy(copyButton)), revertButton = button('Vrátit vše', revert);
+    copyButton.dataset.copy = revertButton.dataset.revert = '';
+    syncers.push(() => { copyButton.disabled = revertButton.disabled = !edits.any(); });
+    return [
+      html('p', 'cm-hint', 'Klikněte v grafu na text, čáru nebo poznámku. Upravíte jen to, co jste vybrali.'),
+      section('Prvky grafu', list),
+      section('Barvy', ...Object.keys(chart.cfg.colors).map(c => color(c))),
+      section('Rozestupy', html('label', 'cm-check', shown, 'Ukázat v grafu'),
+        ...Object.entries(SPACES).flatMap(([title, all]) => [html('h3', '', title), html('div', title === 'Mezery' ? '' : 'cm-pairs', ...Object.entries(all).map(([path, label]) => space(format, path, label)))])),
+      section('Uložit natrvalo', html('p', 'cm-hint', 'Úpravy vidíte jen vy v tomto prohlížeči. Zkopírujte je a předejte AI, zapíše je do grafu pro všechny.'), html('div', 'cm-row', copyButton, revertButton)),
+    ];
+  }
+
+  function picked({ id, part }, format) {
+    const kind = id?.replace(/^(legend|note)-.*/, '$1'), out = [];
+    if (id) out.push(html('p', 'cm-hint', 'Velikost, barvu a řez změníte v liště u textu.'));
+    if (kind === 'note') {
+      const note = id.slice('note-'.length);
+      out.push(section('Posun poznámky', html('div', 'cm-pairs', move(format, note, 0, 'doprava'), move(format, note, 1, 'dolů'))));
+    }
+    if (SPACE_OF[kind]) out.push(section('Mezera', ...Object.entries(SPACE_OF[kind]).map(([path, label]) => space(format, path, label))));
+    if (part && chart.parts[part]) out.push(section(id ? chart.parts[part].label : 'Vzhled', ...partFields(part)));
+    const close = button('Zpět', () => pick(null), 'cm-close');
+    return [html('div', 'cm-picked', html('h2', '', id ? TEXTS[kind] ?? 'Text' : chart.parts[part].label), close), ...out];
+  }
+
+  return {
+    // Built anew only for another selection: a redraw must not take the field from under the cursor.
+    show(selection, format) {
+      const key = JSON.stringify([selection?.id, selection?.part, format]);
+      if (key !== built) {
+        built = key;
+        syncers = [];
+        root.replaceChildren(...(selection ? picked(selection, format) : overview(format)));
+        root.scrollTop = 0;
+      }
+      syncers.forEach(sync => sync());
+    },
+  };
+}

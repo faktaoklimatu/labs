@@ -12,16 +12,11 @@
 <script src="../dataviz/dist/dataviz.js"></script>
 </head>
 <body>
-<header class="cm-header">
-  <nav><a href="../">Labs</a></nav>
-  <h1>Teplotní infografiky ČR</h1>
-  <p>Experiment, může obsahovat chyby. Před zveřejněním grafu zkontrolujte čísla.</p>
-</header>
 <main id="chartmaker"></main>
 <script type="module">
   import { chartmaker } from '../chartmaker/chartmaker.js';
   import chart from './prumerna-rocni-teplota.js';
-  chartmaker(document.getElementById('chartmaker'), chart);
+  chartmaker(document.getElementById('chartmaker'), chart, { name: 'Teplotní infografiky ČR' });
 </script>
 </body>
 </html>

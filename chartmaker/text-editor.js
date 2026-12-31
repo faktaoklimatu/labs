@@ -1,12 +1,14 @@
 /* Styling texts straight in the infographic: click a text (all of it), drag over words or double-click one,
  * and a toolbar opens next to it.
  *
- * textEditor(canvas, { colors, change, reset, selected }) → { refresh() }
+ * Without a text under the mouse it picks a part of the chart (data-part): a line, the axes.
+ *
+ * textEditor(canvas, { colors, change, reset, selected }) → { refresh(), pick(part or null), enable(on) }
  *   canvas   the positioned element holding the infographic's SVG
  *   colors   () → [{ name, label, value }], the chart's colours
  *   change   (selection: { id, from?, to?, words? }, { size | color | bold | italic }) → void, then the SVG is redrawn
  *   reset    (id) → void
- *   selected (id or null) → void, on every refresh
+ *   selected ({ id, part } or null) → void, on every refresh; id is a text's, part goes with it or stands alone
  *   refresh  to call after every redraw
  */
 const AXIS = /^axis-/;
@@ -24,10 +26,11 @@ export function textEditor(canvas, { colors, change, reset, selected }) {
       <input type="color" aria-label="Vlastní barva" title="Vlastní barva"><button type="button" data-reset-text title="Zrušit styl i posun tohoto textu">Reset</button>
     </div>`;
   const sizeInput = bar.querySelector('[type=number]'), colorInput = bar.querySelector('[type=color]');
-  let selection = null;   // { id, index, from, to, words }; index: which of the elements with this id was clicked
+  let on = false;
+  let selection = null;   // { id, index, from, to, words } or { part }; index: which of the elements with this id was clicked
 
   const texts = id => [...canvas.querySelectorAll('text[data-text]')].filter(t => t.dataset.text === id);
-  const current = () => selection && texts(selection.id)[Math.min(selection.index, texts(selection.id).length - 1)];
+  const current = () => selection?.id && texts(selection.id)[Math.min(selection.index, texts(selection.id).length - 1)];
 
   // Boxes of the words in px of the canvas, one per row and run.
   function boxes(el, from, to) {
@@ -62,12 +65,36 @@ export function textEditor(canvas, { colors, change, reset, selected }) {
     return { size: parseFloat(cs.fontSize), color: d3.color(cs.fill)?.formatHex() ?? '#000000', bold: +cs.fontWeight >= 600, italic: /italic/i.test(cs.fontFamily) };
   }
 
+  // The nearest part within a few px: lines are thin.
+  function partAt({ clientX: x, clientY: y }) {
+    for (const [dx, dy] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]]) {
+      const part = document.elementFromPoint(x + dx, y + dy)?.closest('.cm-canvas [data-part]')?.dataset.part;
+      if (part) return part;
+    }
+    return null;
+  }
+
+  function showPart(part) {
+    const origin = canvas.getBoundingClientRect();
+    const all = [...canvas.querySelectorAll(`svg svg [data-part="${part}"]:not([data-dv-annotation])`)].map(n => n.getBoundingClientRect());
+    if (!all.length) return;
+    const left = d3.min(all, r => r.left), top = d3.min(all, r => r.top), d = Object.assign(document.createElement('div'), { className: 'cm-selection__part' });
+    Object.assign(d.style, { left: `${left - origin.left}px`, top: `${top - origin.top}px`, width: `${d3.max(all, r => r.right) - left}px`, height: `${d3.max(all, r => r.bottom) - top}px` });
+    layer.append(d);
+  }
+
   function refresh() {
     layer.replaceChildren();
+    if (selection?.part) {
+      bar.hidden = true;
+      showPart(selection.part);
+      selected({ id: null, part: selection.part });
+      return;
+    }
     const el = current();
     if (el && selection.from != null && selection.words !== el.__words.length) selection.from = selection.to = selection.words = undefined;
     bar.hidden = !el;
-    selected(el ? selection.id : null);
+    selected(el ? { id: selection.id, part: el.closest('[data-part]')?.dataset.part ?? null } : null);
     if (!el) { selection = null; return; }
     const marked = selection.from == null ? texts(selection.id).flatMap(t => boxes(t)) : boxes(el, selection.from, selection.to);
     layer.append(...marked.map(b => {
@@ -99,11 +126,11 @@ export function textEditor(canvas, { colors, change, reset, selected }) {
     bar.style.top = `${top - bar.offsetHeight - 8 + at.top > roof ? top - bar.offsetHeight - 8 : low + 8}px`;
   }
 
-  // On the whole page: a click anywhere beside the infographic closes the toolbar, only one in the sliders does not.
+  // On the whole page: a click anywhere beside the infographic ends the selection, only one in the panel does not.
   document.addEventListener('mousedown', e => {
-    if (bar.contains(e.target) || e.target.closest('.cm-handles, .dv-tuner')) return;
+    if (!on || bar.contains(e.target) || e.target.closest('.cm-handles, .cm-panel')) return;
     const el = e.target.closest('text[data-text]') ?? e.target.closest('[data-dv-annotation]')?.querySelector('text');   // or its arrow
-    if (!el) { selection = null; refresh(); return; }
+    if (!el) { const part = canvas.contains(e.target) && partAt(e); selection = part ? { part } : null; refresh(); return; }
     e.preventDefault();
     document.activeElement?.blur();
     const id = el.dataset.text, index = texts(id).indexOf(el), words = el.__words.length;
@@ -117,7 +144,6 @@ export function textEditor(canvas, { colors, change, reset, selected }) {
     addEventListener('mouseup', up);
   });
   addEventListener('keydown', e => { if (e.key === 'Escape' && selection) { selection = null; refresh(); } });
-  addEventListener('resize', refresh);
 
   const setSize = v => { if (v >= 4 && v <= 200) change(selection, { size: v }); };
   bar.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { sizeInput.value = +sizeInput.value + +b.dataset.step; setSize(+sizeInput.value); });
@@ -126,5 +152,6 @@ export function textEditor(canvas, { colors, change, reset, selected }) {
   colorInput.oninput = () => change(selection, { color: colorInput.value });
   bar.querySelector('[data-reset-text]').onclick = () => reset(selection.id);
 
-  return { refresh };
+  const pick = part => { selection = part ? { part } : null; refresh(); };
+  return { refresh, pick, enable(now) { on = now; if (!on) pick(null); } };
 }

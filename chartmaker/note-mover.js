@@ -25,6 +25,7 @@ export function annotate(g, list, place, moves, theme) {
       ...(m.curve && { curve: m.curve }),
     };
   }), place, {}, theme);
+  list.forEach(a => a.part && g.select(`[data-dv-annotation="${a.id}"]`).attr('data-part', a.part));
 }
 
 const LABELS = { text: 'Posunout poznámku', start: 'Začátek šipky', c1: 'Ohyb šipky', c2: 'Ohyb šipky', target: 'Hrot šipky' };
@@ -82,7 +83,7 @@ export function noteMover(canvas, { get, set }) {
   // Arrow keys: 1 px, with Shift 10.
   addEventListener('keydown', e => {
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (!d || !id || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+    if (!d || !id || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement?.tagName)) return;
     e.preventDefault();
     const was = get(id) ?? {}, step = e.shiftKey ? 10 : 1;
     set(id, { ...was, text: add(was.text ?? [0, 0], [d[0] * step, d[1] * step]) });
