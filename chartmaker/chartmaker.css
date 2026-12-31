@@ -96,6 +96,12 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-canvas > svg { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100vh - var(--around, 130px)); background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .12); }
 /* dataviz draws them unsmoothed: Firefox then drops a line thinner than one px of the screen */
 .cm-canvas .dv-axis .tick line, .cm-canvas .dv-axis .domain { shape-rendering: auto; }
+.cm-stage--row { display: flex; justify-content: safe center; gap: 16px; overflow: auto; }
+.cm-stage--row > * { flex: none; max-width: none; }
+.cm-stage--row .cm-canvas { outline: 2px solid #0050ae; }
+.cm .cm-other { padding: 0; border: 0; border-radius: 0; }
+.cm-other > svg { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .12); }
+.cm-other .dv-axis .tick line { shape-rendering: auto; }
 .cm-stage--zoomed { overflow: auto; max-height: calc(100vh - var(--around, 130px)); }
 .cm-stage--zoomed .cm-canvas { max-width: none; }
 .cm-stage--zoomed .cm-canvas > svg { width: 100%; max-width: none; max-height: none; box-shadow: none; }

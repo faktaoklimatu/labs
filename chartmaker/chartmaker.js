@@ -61,15 +61,16 @@ export const FORMATS = {
     text: { title: 26, subtitle: 16, legend: 12, axis: 12, source: 10, licence: 7 },
     space: { padding: { top: 33, bottom: 24, left: 37, right: 37 }, gaps: { title: 28, subtitle: 47 }, chart: { legend: 12, bottom: 50, left: 0, right: 0 } } },
   // Text sizes, margins and gaps of the FoK Instagram template in Canva (1080 px wide, here halved).
-  social: { label: '3:4', hint: 'sociální sítě', width: 540, height: 720, scale: 2, logo: true, foot: 'short', narrow: true, pdf: [540, 720], line: 1.11,
+  social: { label: '3:4', hint: 'sociální sítě', width: 540, height: 720, scale: 2, logo: true, foot: 'symbol', narrow: true, pdf: [540, 720], line: 1.11,
     text: { title: 31.5, subtitle: 18.5, legend: 12, axis: 12, source: 8, note: 14 },
-    space: { padding: { top: 43, bottom: 20, left: 45, right: 45 }, gaps: { title: 26, subtitle: 49 }, chart: { legend: 24, bottom: 20, left: 0, right: 0 } } },
+    space: { padding: { top: 43, bottom: 16, left: 45, right: 45 }, gaps: { title: 26, subtitle: 49 }, chart: { legend: 24, bottom: 20, left: 0, right: 0 } } },
 };
 // Any size, laid out as the format of the nearer shape; its px come from custom-size.js.
 FORMATS.custom = { ...structuredClone(FORMATS.slide), label: 'Vlastní', hint: 'vlastní rozměr', logo: true };
 FORMATS.customTall = { ...structuredClone(FORMATS.social), like: 'social' };
 const CAROUSEL = { label: 'Karusel', hint: 'sociální sítě, víc stran 3:4' };   // pages in the 3:4 format, with its edits
 const VIEWS = ['slide', 'a4', 'social', 'carousel', 'custom'];
+const ROW = { gap: 16, least: 200 };   // px between the pages of a carousel in a row, and of the narrowest page
 const isCustom = format => format.startsWith('custom');
 
 const scripts = {};
@@ -129,7 +130,7 @@ const page = chart => `
   <section class="cm-preview">
     <div class="cm-stage"><div class="cm-canvas"></div></div>
     <div class="cm-player ui" data-animated hidden><button type="button" data-play></button><input type="range" min="0" max="1" step="any" aria-label="Místo v animaci"><span data-time></span></div>
-    <div class="cm-pages ui" hidden><button type="button" data-page="-1" aria-label="Předchozí strana">←</button><span></span><button type="button" data-page="1" aria-label="Další strana">→</button></div>
+    <div class="cm-pages ui" hidden><button type="button" data-page="-1" aria-label="Předchozí strana">←</button><span></span><button type="button" data-page="1" aria-label="Další strana">→</button><button type="button" class="cm-link" data-row></button></div>
     <div class="cm-zoom ui">Lupa: <button type="button" data-zoom="-1" aria-label="Oddálit">−</button><span data-zoom-now></span><button type="button" data-zoom="1" aria-label="Přiblížit">+</button><button type="button" data-zoom="0">přizpůsobit</button></div>
     <p class="ui cm-status" role="status">Načítám…</p>
   </section>
@@ -144,11 +145,11 @@ export async function chartmaker(root, chart, { name }) {
   $('h1').textContent = name;
   const form = $('form'), field = form.elements, canvas = $('.cm-canvas'), stage = $('.cm-stage'), status = $('.cm-status');
 
-  let source, all, data, logo;
+  let source, all, data, logo, symbol;
   try {
-    [source, all, logo] = await Promise.all([
+    [source, all, logo, symbol] = await Promise.all([
       d3.json(`${chart.source}/zdroj.json`), d3.csv(`${chart.source}/${chart.csv}`, chart.parse),
-      d3.svg(new URL('logo.svg', import.meta.url).href), document.fonts.load('300 16px Roboto', 'aě'),
+      ...['logo', 'symbol'].map(name => d3.svg(new URL(`${name}.svg`, import.meta.url).href)), document.fonts.load('300 16px Roboto', 'aě'),
       ...['Roboto', 'Inter', '"Roboto Italic"', '"Inter Italic"'].flatMap(f => [`400 16px ${f}`, `700 16px ${f}`]).map(f => document.fonts.load(f, 'aě')),
     ]);
   } catch (e) {
@@ -163,7 +164,7 @@ export async function chartmaker(root, chart, { name }) {
     years = chart.years(data);
   }
   useDataset(chart.datasets?.[0].id);
-  const state = { format: 'slide', carousel: false, page: 0, from: years[0].year, to: chart.defaultTo(data), title: null, subtitle: null, notes: true, logo: {}, resolution: 1, animated: false, size: [1080, 1080], duration: 8, hold: 3 };
+  const state = { format: 'slide', carousel: false, page: 0, row: false, from: years[0].year, to: chart.defaultTo(data), title: null, subtitle: null, notes: true, logo: {}, resolution: 1, animated: false, size: [1080, 1080], duration: 8, hold: 3 };
   const showsLogo = () => state.logo[state.format] ?? FORMATS[state.format].logo;
   const view = () => chart.view(data, state.from, state.to, dataset);
   const viewNow = () => (isCustom(state.format) ? 'custom' : state.carousel ? 'carousel' : state.format);
@@ -183,10 +184,20 @@ export async function chartmaker(root, chart, { name }) {
     const v = view(), scroll = [stage.scrollLeft, stage.scrollTop];
     try {
       drawn?.svg.remove();
-      drawn = drawInfographic(canvas, {
-        chart, view: { ...v, alt: `${v.alt} ${text('subtitle', v)}` }, format: FORMATS[state.format], notes: state.notes, page: state.carousel ? chart.carousel[state.page] : {}, logo: showsLogo() ? logo.documentElement : null,
+      const draw = (parent, page) => drawInfographic(parent, {
+        chart, view: { ...v, alt: `${v.alt} ${text('subtitle', v)}` }, format: FORMATS[state.format], notes: state.notes, page, logo: showsLogo() ? (FORMATS[state.format].foot === 'symbol' ? symbol : logo).documentElement : null,
         colorOf, styles: forFormat(edits.styles, state.format), moves: edits.moves[state.format] ?? {},
         texts: { title: text('title', v), subtitle: text('subtitle', v), source: source.nazev },
+      });
+      drawn = draw(canvas, state.carousel ? chart.carousel[state.page] : {});
+      // All pages in a row: the current one is the live infographic, the others are pictures of theirs around it.
+      stage.querySelectorAll('.cm-other').forEach(el => el.remove());
+      if (inRow()) chart.carousel.forEach((page, i) => {
+        if (i === state.page) return;
+        const other = Object.assign(document.createElement('button'), { type: 'button', className: 'cm-other', onclick: () => { state.page = i; update(); } });
+        other.setAttribute('aria-label', `Strana ${i + 1}`);
+        if (i < state.page) canvas.before(other); else stage.append(other);
+        draw(other, page);
       });
       status.textContent = '';
     } catch (e) {
@@ -232,16 +243,23 @@ export async function chartmaker(root, chart, { name }) {
   $('.cm-player input').oninput = e => stop(+e.target.value);
 
   let zoom = null;   // null: as large as fits
+  const inRow = () => state.carousel && state.row;
   const zoomNow = () => drawn.svg.getBoundingClientRect().width / FORMATS[state.format].width;
   function showZoom() {
     // The width sits on the canvas, not on the SVG: that one is exported as it is.
     stage.classList.toggle('cm-stage--zoomed', zoom !== null);
-    canvas.style.width = zoom === null ? '' : `${FORMATS[state.format].width * zoom}px`;
+    stage.classList.toggle('cm-stage--row', inRow());
+    const { width, height } = FORMATS[state.format], count = inRow() ? chart.carousel.length : 1;
+    const fits = () => Math.max(ROW.least, Math.min(width, (stage.clientWidth - ROW.gap * (count - 1)) / count, parseFloat(getComputedStyle(drawn.svg).maxHeight) * width / height));
+    const wide = zoom !== null ? `${width * zoom}px` : inRow() ? `${fits()}px` : '';
+    const pages = [...stage.children];
+    pages.forEach(el => { el.style.width = wide; });
     // Scrolls only when it has to: a scrolling stage would cut off the text toolbar.
     stage.style.overflow = '';
-    if (canvas.offsetWidth <= stage.clientWidth && canvas.offsetHeight <= stage.clientHeight) stage.style.overflow = 'visible';
-    stage.parentNode.style.setProperty('--chart-left', `${Math.max(0, canvas.getBoundingClientRect().left - stage.getBoundingClientRect().left)}px`);
-    stage.parentNode.style.setProperty('--chart-width', `${Math.min(canvas.offsetWidth, stage.clientWidth)}px`);
+    const from = pages[0].getBoundingClientRect().left, all = pages.at(-1).getBoundingClientRect().right - from;
+    if (all <= stage.clientWidth + 1 && canvas.offsetHeight <= stage.clientHeight) stage.style.overflow = 'visible';
+    stage.parentNode.style.setProperty('--chart-left', `${Math.max(0, from - stage.getBoundingClientRect().left)}px`);
+    stage.parentNode.style.setProperty('--chart-width', `${Math.min(all, stage.clientWidth)}px`);
     $('[data-zoom-now]').textContent = `${Math.round(zoomNow() * 100)} %`;
     $('[data-zoom="0"]').disabled = zoom === null;
   }
@@ -315,6 +333,7 @@ export async function chartmaker(root, chart, { name }) {
     $('.cm-pages').hidden = !state.carousel;
     root.classList.toggle('cm--carousel', state.carousel);
     if (state.carousel) {
+      $('[data-row]').textContent = state.row ? 'jen jedna strana' : 'všechny vedle sebe';
       $('.cm-pages span').textContent = `${state.page + 1} / ${chart.carousel.length}`;
       root.querySelectorAll('[data-page]').forEach(b => { b.disabled = !chart.carousel[state.page + +b.dataset.page]; });
     }
@@ -360,6 +379,7 @@ export async function chartmaker(root, chart, { name }) {
     return b;
   }));
   root.querySelectorAll('[data-page]').forEach(b => b.onclick = () => { state.page += +b.dataset.page; update(); });
+  $('[data-row]').onclick = () => { state.row = !state.row; zoom = null; update(); };
   function resize() {
     const { key, ...px } = customSize(...state.size);
     state.format = key;

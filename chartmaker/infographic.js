@@ -1,7 +1,7 @@
 /* The whole infographic as one live SVG: title, subtitle, legend, chart, source, logo.
  *
  * drawInfographic(parent, { chart, view, format, texts: { title, subtitle, source }, styles, moves, colorOf, notes, logo, page }) → { svg, areas }
- *   logo     the two-line logo as an <svg>, or null for none
+ *   logo     the logo as an <svg>, or null for none: two-line in the top right corner, or for the foot 'symbol' only its circle
  *   format   an entry of FORMATS: size, text sizes, spaces, `line` height when it is not the usual one
  *   page     of a carousel: { chart: false } leaves out the chart and its legend
  *   areas    the spaces as boxes, see space-editor.js; kind: 'padding' | 'gap' | 'chart' | 'inner'
@@ -11,7 +11,7 @@ import { annotate } from './note-mover.js';
 import { italicFamily, patchText, wholeSize, wordStyles, countWords } from './text-styles.js';
 
 const LINE = 1.25, CAP = 0.73;   // line height and cap height, in em
-const LOGO = { height: 30, rise: 6, gap: 24 };   // it stands a little above the title's capitals
+const LOGO = { height: 30, rise: 6, gap: 24, symbol: 34 };   // it stands a little above the title's capitals
 const LEGEND = { gap: 6, item: 18, row: 1.7 };
 
 export function drawInfographic(parent, { chart, view, format, texts, styles, moves, colorOf, notes, logo, page = {} }) {
@@ -27,13 +27,13 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
 
   // The logo in the top right corner; the title keeps clear of it.
   let corner = null;
-  if (logo) {
-    const mark = document.importNode(logo, true), [, , w, h] = mark.getAttribute('viewBox').split(/[\s,]+/).map(Number);
-    const width = LOGO.height * w / h, y = padding.top - LOGO.rise;
-    for (const [k, v] of Object.entries({ x: W - padding.right - width, y, width, height: LOGO.height })) mark.setAttribute(k, v);
+  function place(height, y) {
+    const mark = document.importNode(logo, true), [, , w, h] = mark.getAttribute('viewBox').split(/[\s,]+/).map(Number), width = height * w / h;
+    for (const [k, v] of Object.entries({ x: W - padding.right - width, y, width, height })) mark.setAttribute(k, v);
     svg.node().append(mark);
-    corner = { width: width + LOGO.gap, bottom: y + LOGO.height };
+    return { width: width + LOGO.gap, bottom: y + height };
   }
+  if (logo && format.foot !== 'symbol') corner = place(LOGO.height, padding.top - LOGO.rise);
 
   // Chunks between ordinary spaces (words joined by a no-break space stay together), each with its width and size.
   function chunks(text, id, base) {
@@ -103,7 +103,7 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   }
 
   // The foot: 'full' as in the A4 infographics (licence and web at the left, source at the right), 'short' with the source,
-  // and the credit when there is no logo.
+  // and the credit when there is no logo, 'symbol' with the source at the left and the logo's circle, or the credit, at the right.
   const bottom = H - padding.bottom, faint = theme.color.text.faint;
   const foot = (id, text, x, anchor, { color = faint, weight = 400, fallback = sizes.source, y: at = bottom } = {}) => {
     const base = { size: size(id, fallback), weight, family: theme.font.body, color };
@@ -118,6 +118,11 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
     const web = foot('web', `více info na **${domain}**${path.map(p => `/${p}`).join('')}`, padding.left, 'start', light);
     foot('source', `zdroj dat: ${texts.source}`, W - padding.right, 'end', light);
     footHeight = foot('licence', 'LICENCE CC BY 4.0', padding.left, 'start', { color: '#818b98', weight: 300, fallback: sizes.licence, y: bottom - web.size * 1.42 }).height;
+  } else if (format.foot === 'symbol') {
+    const y = logo ? bottom - (LOGO.symbol - CAP * size('source', sizes.source)) / 2 : bottom;
+    footHeight = foot('source', `${dv.t('source')}: ${texts.source}`, padding.left, 'start', { y }).height;
+    if (logo) { place(LOGO.symbol, bottom - LOGO.symbol); footHeight = LOGO.symbol; }
+    else foot('credit', dv.t('credit'), W - padding.right, 'end');
   } else {
     const source = foot('source', `${dv.t('source')}: ${texts.source}`, W - padding.right, 'end');
     footHeight = source.height;
