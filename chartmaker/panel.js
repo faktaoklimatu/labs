@@ -33,12 +33,25 @@ export function editPanel(root, { chart, edits, redraw, pick, areas, copy, rever
   }
 
   // One value with its name; a changed one gets a button back to the chart's own.
-  function row(label, inputs, { sync, changed, reset }) {
+  // While it is being changed in the infographic, by dragging, its row is marked.
+  function row(label, inputs, { get, sync, changed, reset }) {
     const back = button('↺', () => { reset(); redraw(); }, 'cm-back');
     back.title = 'Vrátit původní hodnotu';
     back.setAttribute('aria-label', `Vrátit původní hodnotu: ${label}`);
-    syncers.push(() => { sync(); back.hidden = !changed(); });
-    return html('div', 'cm-field', html('span', '', label), back, ...inputs);
+    const el = html('div', 'cm-field', html('span', '', label), back, ...inputs);
+    let was, fading;
+    syncers.push(() => {
+      sync();
+      back.hidden = !changed();
+      if (was !== undefined && was !== get() && !el.contains(document.activeElement)) {
+        el.classList.add('cm-field--moving');
+        el.scrollIntoView({ block: 'nearest' });
+        clearTimeout(fading);
+        fading = setTimeout(() => el.classList.remove('cm-field--moving'), 800);
+      }
+      was = get();
+    });
+    return el;
   }
 
   function number(label, { get, set, min = 0, max = 2000, step, ...rest }) {
@@ -46,7 +59,7 @@ export function editPanel(root, { chart, edits, redraw, pick, areas, copy, rever
     input.setAttribute('aria-label', label);
     input.oninput = () => { const v = input.valueAsNumber; if (v >= min && v <= max) { set(v); redraw(); } };
     input.onblur = () => { input.value = get(); };
-    return row(label, [input], { ...rest, sync: () => { if (document.activeElement !== input || input.valueAsNumber !== get()) input.value = get(); } });
+    return row(label, [input], { ...rest, get, sync: () => { if (document.activeElement !== input || input.valueAsNumber !== get()) input.value = get(); } });
   }
 
   const setting = (target, path) => ({
@@ -67,7 +80,7 @@ export function editPanel(root, { chart, edits, redraw, pick, areas, copy, rever
     picker.oninput = () => { set(picker.value); redraw(); };
     text.oninput = () => { const v = text.value.trim(); if (HEX.test(v)) { set(`#${v.replace('#', '').toLowerCase()}`); redraw(); } };
     text.onblur = () => { text.value = get(); };
-    return row(label, [picker, text], { ...rest, sync: () => { picker.value = get(); if (document.activeElement !== text) text.value = get(); } });
+    return row(label, [picker, text], { ...rest, get, sync: () => { picker.value = get(); if (document.activeElement !== text) text.value = get(); } });
   }
 
   function move(format, note, axis, label) {

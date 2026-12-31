@@ -1,5 +1,7 @@
 // node chartmaker/test.mjs
 import assert from 'node:assert/strict';
+import { cutLine, pointsOf, timeline } from './animation.js';
+import { customSize } from './custom-size.js';
 import { openEdits } from './edits.js';
 import { fill, hasOwnNumbers, unfilled } from './values.js';
 import { addPatch, forFormat, wholeSize, wordStyles } from './text-styles.js';
@@ -54,4 +56,21 @@ stored.set(`dv-tune:${location.pathname}:Rozestupy A4:touched`, '{"padding.top":
 stored.set('cm-styles:graf', '[{"id":"title","bold":false}]');
 again = open();
 assert.deepEqual(again.e.changes(), { chart: 'graf', cfg: { 'colors.trend': '#118833' }, a4: { 'padding.top': 50 }, styles: [{ id: 'title', bold: false }] });
+
+// Any size gives exactly its px, room for the chart, and the layout by its shape.
+for (const [w, h] of [[1200, 630], [1080, 1080], [1080, 1920], [3000, 300], [301, 3999], [1999, 1333]]) for (const times of [1, 2, 4]) {
+  const c = customSize(w, h);
+  assert.deepEqual([c.width, c.height].map(side => Math.floor(side * c.scale * times)), [w * times, h * times]);
+  assert.ok(c.width >= 480 && c.height >= 440, `${w}×${h}`);
+}
+assert.equal(customSize(1200, 630).key, 'custom');
+assert.equal(customSize(1080, 1920).key, 'customTall');
+
+// Animation: a line is cut between its points, steps follow one another.
+const line = pointsOf('M0,10L10,20L20,0');
+assert.deepEqual(line, [[0, 10], [10, 20], [20, 0]]);
+assert.deepEqual(cutLine(line, 15), [[0, 10], [10, 20], [15, 10]]);
+assert.equal(cutLine(line, 0), null);
+assert.deepEqual(cutLine(line, 20), line);
+assert.deepEqual(timeline([{ length: 3 }, { length: 1 }]).map(s => [s.from, s.to]), [[0, 0.75], [0.75, 1]]);
 console.log('ok');

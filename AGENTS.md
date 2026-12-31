@@ -16,9 +16,11 @@
 - Every note in a chart has an `id` and an `at`, and is drawn with `annotate`, so it can be moved by hand.
 - A chart names its colours once, in `cfg.colors`; everything else refers to them by name.
 - Marks carry `data-part`, a name from the chart's `parts`: clicking one opens its colours and `cfg` values.
+- `data-with` names the part a mark appears with in the animation.
+- `animation` lists the steps in order: `draw` (lines, left to right), `show` (fade in), `notes` (by `id`), `length` relative to the other steps. Every chart needs it.
 - Spaces inside the chart are the chart's `spaces`, never numbers in `draw`; `draw` returns them as boxes, so they can be dragged (`space-editor.js`).
 - Numbers in the default title and subtitle are values, `{narust-teploty}`, listed in `view().values`; null when the chart has none for the chosen years.
-- "Kopírovat úpravy" gives JSON with only what was changed. `cfg`, `styles`, `moves`, `title` and `subtitle` belong in the chart's file, `slide`, `a4` and `social` in the `space` of `FORMATS`, except `inner.*`: those belong in the chart's `spaces`.
+- "Kopírovat úpravy" gives JSON with only what was changed. `cfg`, `styles`, `moves`, `title` and `subtitle` belong in the chart's file, `slide`, `a4`, `social`, `custom` and `customTall` (custom size, portrait) in the `space` of `FORMATS`, except `inner.*`: those belong in the chart's `spaces`.
 
 ## Data
 

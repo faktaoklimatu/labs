@@ -50,8 +50,8 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
     });
   }
 
-  function element(id, base, x, anchor) {
-    return svg.append('text').attr('data-text', id).attr('x', x).attr('text-anchor', anchor)
+  function element(id, base, x, anchor, into = svg) {
+    return into.append('text').attr('data-text', id).attr('x', x).attr('text-anchor', anchor)
       .attr('font-family', base.family).attr('font-size', base.size).attr('font-weight', base.weight).attr('fill', base.color);
   }
 
@@ -91,8 +91,9 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
       const w = mark + LEGEND.gap + chunks(label, id, base).reduce((s, c, i) => s + c.width + (i ? dv.measure(' ', base.size, base.family) : 0), 0);
       if (x > left && x + w > right) { x = left; y += row * LEGEND.row; row = 0; }
       row = Math.max(row, base.size);
-      dv.legend.mark(svg.append('g').attr('data-part', item.part ?? null).attr('transform', `translate(${x},${y + (CAP * base.size - mark) / 2})`), item.mark, item.color, mark);
-      element(id, base, x + mark + LEGEND.gap, 'start').attr('y', y + CAP * base.size).attr('data-part', item.part ?? null).text(label);
+      const entry = svg.append('g').attr('data-part', item.part ?? null);
+      dv.legend.mark(entry.append('g').attr('transform', `translate(${x},${y + (CAP * base.size - mark) / 2})`), item.mark, item.color, mark);
+      element(id, base, x + mark + LEGEND.gap, 'start', entry).attr('y', y + CAP * base.size).text(label);
       x += w + LEGEND.item;
     });
     y += CAP * row;

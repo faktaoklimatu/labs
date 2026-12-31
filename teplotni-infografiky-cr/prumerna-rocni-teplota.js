@@ -125,7 +125,7 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
     const top = y(Math.max(trend.at(trend.from), trend.at(trend.to))), bottom = y(Math.min(trend.at(trend.from), trend.at(trend.to)));
     if (notes) {
       d3.select(plot).select('.dv-axes').insert('rect', ':first-child')
-        .attr('width', edge).attr('y', top).attr('height', bottom - top).attr('fill', colors.riseArea);
+        .attr('data-with', 'rise').attr('width', edge).attr('y', top).attr('height', bottom - top).attr('fill', colors.riseArea);
       g.append('path').attr('data-part', 'rise').attr('d', `M${edge - CFG.rise.bracketDepth},${top}H${edge}V${bottom}H${edge - CFG.rise.bracketDepth}`)
         .attr('fill', 'none').attr('stroke', colors.rise).attr('stroke-width', CFG.rise.lineWidth);
     }
@@ -185,6 +185,13 @@ export default {
   years: data => data.map(d => ({ year: d.year, label: d.estimate ? `${d.year} (odhad)` : `${d.year}` })),
   defaultTo: data => data.filter(d => !d.estimate).pop().year,
   view, legend, draw, cfg: CFG, parts: PARTS, spaces: SPACES, colorNames: COLOR_NAMES,
+  animation: [
+    { draw: ['yearly'], length: 5 },
+    { draw: ['average'], length: 2.5 },
+    { draw: ['trend'], length: 1.5 },
+    { show: ['rise'], notes: ['zmena', 'zmena-popis'], length: 0.8 },
+    { notes: ['posledni-rok'], length: 0.8 },
+  ],
   styles: [],
   moves: {},
 };
