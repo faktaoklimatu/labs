@@ -95,8 +95,9 @@ export function textEditor(canvas, { colors, change, reset, selected }) {
     bar.style.top = `${top - bar.offsetHeight - 8 + canvas.getBoundingClientRect().top > 0 ? top - bar.offsetHeight - 8 : low + 8}px`;
   }
 
-  canvas.parentNode.addEventListener('mousedown', e => {   // with the background around it: a click there closes the toolbar
-    if (bar.contains(e.target) || e.target.closest('.cm-handles')) return;
+  // On the whole page: a click beside the infographic closes the toolbar, one in the form or the sliders does not.
+  document.addEventListener('mousedown', e => {
+    if (bar.contains(e.target) || e.target.closest('.cm-handles, .cm-form, .cm-devbar, .dv-tuner')) return;
     const el = e.target.closest('text[data-text]') ?? e.target.closest('[data-dv-annotation]')?.querySelector('text');   // or its arrow
     if (!el) { selection = null; refresh(); return; }
     e.preventDefault();
