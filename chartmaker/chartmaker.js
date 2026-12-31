@@ -99,7 +99,7 @@ const section = (title, content, more) => `<details class="cm-section${isFull(ti
   ${content}${more ? `<div class="cm-more">${more}</div>` : ''}</details>`;
 const page = chart => `
   <header class="cm-bar ui">
-    <div class="cm-name"><a href="../">Labs</a><a href="./" data-app></a><h1></h1></div>
+    <div class="cm-name"><a href="../"><img src="${new URL('symbol.svg', import.meta.url).href}" width="20" height="20" alt="">Labs</a><a href="./" data-app></a><h1></h1></div>
     <div class="cm-actions">
       <span class="cm-changed" hidden>Upraveno <button type="button" data-revert>vrátit</button></span>
       <button type="button" class="cm-switch" role="switch" aria-checked="false" data-advanced>Pokročilé úpravy</button>

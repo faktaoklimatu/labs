@@ -20,7 +20,7 @@ async function thumbnail(card, chart) {
 export function gallery(root, charts, { name }) {
   root.className = 'cm-start ui';
   root.innerHTML = `
-    <header class="cm-bar"><div class="cm-name"><a href="../">Labs</a><h1></h1></div></header>
+    <header class="cm-bar"><div class="cm-name"><a href="../"><img src="${new URL('symbol.svg', import.meta.url).href}" width="20" height="20" alt="">Labs</a><h1></h1></div></header>
     <div class="cm-cards"></div>
     <p class="cm-hint">Experiment, může obsahovat chyby. Před zveřejněním grafu zkontrolujte čísla.</p>`;
   root.querySelector('h1').textContent = name;

@@ -14,11 +14,12 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 
 /* The window: bar on top, content at the left, the infographic, advanced edits at the right */
 .cm { display: grid; grid-template: "bar bar bar" auto "form preview panel" minmax(0, 1fr) / 300px minmax(0, 1fr) auto; height: 100vh; font-size: 12px; }
-.cm-bar { grid-area: bar; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px; padding: 8px 16px; background: #fff; border-bottom: 1px solid #dde3ea; }
-.cm-name { display: flex; align-items: baseline; gap: 12px; }
-.cm-name a { color: #53616e; }
-.cm-name a::after { content: "/"; display: inline-block; margin-left: 12px; color: #9ba5ad; }
-.cm-name h1 { margin: 0; font-size: 14px; font-weight: 600; }
+.cm-bar { grid-area: bar; min-height: 45px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px; padding: 8px 16px; background: #fff; border-bottom: 1px solid #dde3ea; }
+.cm-name { display: flex; align-items: center; font-size: 13px; line-height: 20px; }
+.cm-name a { display: flex; align-items: center; gap: 8px; color: #53616e; text-decoration: none; }
+.cm-name a:hover { color: #0050ae; }
+.cm-name a::after { content: ""; width: 5px; height: 5px; margin: 0 12px 0 4px; border: solid #9ba5ad; border-width: 1px 1px 0 0; transform: rotate(45deg); }
+.cm-name h1 { margin: 0; font-size: inherit; font-weight: 600; }
 .cm-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
 .cm-form, .cm-panel { overflow-y: auto; background: #fff; }
 .cm-form { grid-area: form; display: flex; flex-direction: column; padding: 8px 16px 16px; border-right: 1px solid #dde3ea; }
