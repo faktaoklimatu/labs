@@ -1,9 +1,11 @@
 /* The whole infographic as one live SVG: title, subtitle, legend, chart, source, logo.
  *
- * drawInfographic(parent, { chart, view, format, texts: { title, subtitle, source }, styles, moves, colorOf, notes, hidden, logo, page }) → { svg, areas }
+ * drawInfographic(parent, { chart, view, format, texts: { title, subtitle, number, sentence, points, source }, styles, moves, colorOf, notes, hidden, logo, page }) → { svg, areas }
  *   logo     the logo as an <svg>, or null for none: two-line in the top right corner, or for the foot 'symbol' only its circle
  *   format   an entry of FORMATS: size, text sizes, spaces, `line` height when it is not the usual one
  *   hidden   names of the parts to leave out; the scales and spaces stay as they are with them
+ *   texts    only those the format shows; number and sentence: a big number and what it says, instead of the chart;
+ *            points: a column beside the chart, a paragraph from each line, format.space.side wide
  *   page     of a carousel: { chart: false } leaves out the chart and its legend
  *   areas    the spaces as boxes, see space-editor.js; kind: 'padding' | 'gap' | 'chart' | 'inner'
  * Every text carries data-text, the id its styles refer to.
@@ -13,6 +15,7 @@ import { italicFamily, patchText, wholeSize, wordStyles, countWords } from './te
 
 const LINE = 1.25, CAP = 0.73;   // line height and cap height, in em
 const LOGO = { height: 30, rise: 6, gap: 24, symbol: 34 };   // it stands a little above the title's capitals
+const SIDE = 1.4;                // between the paragraphs of the column, in em
 const LEGEND = { gap: 6, item: 18, row: 1.7, around: 6 };   // row in em; around: of its background
 
 export function drawInfographic(parent, { chart, view, format, texts, styles, moves, colorOf, notes, hidden = [], logo, page = {} }) {
@@ -58,19 +61,19 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   }
 
   // A wrapped text from `top` (its capitals' top edge); returns its last baseline.
-  function block(id, text, base, top) {
-    const rows = [], room = corner && top < corner.bottom ? inner - corner.width : inner;
+  function block(id, text, base, top, { x = padding.left, width = inner, into } = {}) {
+    const rows = [], room = corner && top < corner.bottom ? width - corner.width : width;
     const space = dv.measure(' ', base.size, base.family, base.weight);
     chunks(dv.typo(text), id, base).forEach(c => {
       const row = rows[rows.length - 1];
       if (row && row.width + space + c.width <= room) { row.text += ' ' + c.text; row.width += space + c.width; row.size = Math.max(row.size, c.size); }
       else rows.push({ ...c });
     });
-    const el = element(id, base, padding.left, 'start');
+    const el = element(id, base, x, 'start', into);
     let y = top;
     rows.forEach((row, i) => {
       y += (i ? format.line ?? LINE : CAP) * row.size;
-      el.append('tspan').attr('x', padding.left).attr('y', y).text(row.text);
+      el.append('tspan').attr('x', x).attr('y', y).text(row.text);
     });
     return y;
   }
@@ -79,11 +82,12 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   const gap = (path, h) => { areas.push({ kind: 'gap', path, x: padding.left, y, w: inner, h, axis: 'y', sign: 1 }); y += h; };
   const title = { size: size('title', sizes.title), weight: 700, family: theme.font.title, color: colors.text };
   const subtitle = { size: size('subtitle', sizes.subtitle), weight: 400, family: theme.font.body, color: colors.muted };
-  if (texts.title.trim()) { y = block('title', texts.title, title, y); gap('gaps.title', gaps.title); }
-  if (texts.subtitle.trim()) { y = block('subtitle', texts.subtitle, subtitle, y); gap('gaps.subtitle', gaps.subtitle); }
+  if (texts.title?.trim()) { y = block('title', texts.title, title, y); gap('gaps.title', gaps.title); }
+  if (texts.subtitle?.trim()) { y = block('subtitle', texts.subtitle, subtitle, y); gap('gaps.subtitle', gaps.subtitle); }
 
   // The chart's area: the legend on top, the chart under it.
-  const left = padding.left + inset.left, right = W - padding.right - inset.right, areaTop = y;
+  const { side } = format.space, aside = W - padding.right - (side?.width ?? 0);   // where the column beside it starts
+  const left = padding.left + inset.left, right = aside - (side?.gap ?? 0) - inset.right, areaTop = y;
   const charted = page.chart !== false, items = charted ? chart.legend(view).filter(i => (i.parts ?? [i.part]).some(p => !hidden.includes(p))) : [];
   const { over, column, background, ...moved } = format.space.legend, legend = svg.append('g').attr('data-legend', '');
   let key = null;
@@ -138,6 +142,27 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
     if (!logo) foot('credit', dv.t('credit'), W - padding.right - source.width - source.size * 1.2, 'end');
   }
 
+  // The column beside the chart.
+  if (side) texts.points.split('\n').filter(line => line.trim()).reduce((top, line, i) => {
+    const id = `points-${i}`, base = { size: size(id, sizes.points), weight: 400, family: theme.font.body, color: colors.text };
+    return block(id, line, base, top, { x: aside, width: side.width }) + SIDE * base.size;
+  }, areaTop);
+
+  // The big number, as wide as it fits, and its sentence: together in the middle, between the top and the foot.
+  if (texts.number?.trim()) {
+    const g = svg.append('g'), words = dv.typo(texts.number), fits = Math.min(sizes.number, sizes.number * inner / dv.measure(words, sizes.number, theme.font.title, 700));
+    const number = { size: size('number', fits), weight: 700, family: theme.font.title, color: colors[view.numberColor] ?? colors.text };
+    const sentence = { size: size('sentence', sizes.sentence), weight: 400, family: theme.font.body, color: colors.text };
+    // Its first character has some empty space before it, much at this size: without it, the edge is the sentence's.
+    const ink = document.createElement('canvas').getContext('2d');
+    ink.font = `700 ${number.size}px ${number.family}`;
+    const under = block('number', texts.number, number, 0, { into: g, x: padding.left + ink.measureText(words).actualBoundingBoxLeft });
+    const end = texts.sentence.trim() ? block('sentence', texts.sentence, sentence, under + gaps.number, { into: g }) : under;
+    const top = (padding.top + bottom - footHeight - end) / 2;
+    g.attr('transform', `translate(0,${top})`);
+    areas.push({ kind: 'gap', path: 'gaps.number', x: padding.left, y: top + under, w: inner, h: gaps.number, axis: 'y', sign: 1 });
+  }
+
   const box = {
     x: left, y,
     w: Math.max(120, right - left), h: Math.max(100, bottom - footHeight - inset.bottom - y),
@@ -158,8 +183,8 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   });
   svg.selectAll('text[data-text]').each(function () { if (!this.__words) patchText(this, styles, colorOf); });
   // The legend goes over the chart, and where the user put it, but not into the margins at the sides.
-  const b = legend.raise().node().getBBox(), aside = Math.max(padding.left - b.x, Math.min(moved.x, W - padding.right - b.x - b.width));
-  if (moved.x || moved.y) legend.attr('transform', `translate(${moved.x && aside},${moved.y})`);
+  const b = legend.raise().node().getBBox(), x = Math.max(padding.left - b.x, Math.min(moved.x, W - padding.right - b.x - b.width));
+  if (moved.x || moved.y) legend.attr('transform', `translate(${moved.x && x},${moved.y})`);
   if (background && items.length) {
     const a = LEGEND.around;
     legend.insert('rect', ':first-child').attr('x', b.x - a).attr('y', b.y - a).attr('width', b.width + 2 * a).attr('height', b.height + 2 * a).attr('fill', theme.color.ui.background);
@@ -168,18 +193,22 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
   new Set(svg.selectAll('tspan[font-family*=" Italic"]').nodes().map(n => n.getAttribute('font-family')))
     .forEach(family => svg.append('text').attr('font-family', family));
 
-  const whole = { y: areaTop, h: box.y + box.h - areaTop, axis: 'x' }, side = { y: padding.top, h: bottom - padding.top, axis: 'x' };
+  const whole = { y: areaTop, h: box.y + box.h - areaTop, axis: 'x' }, tall = { y: padding.top, h: bottom - padding.top, axis: 'x' };
   if (charted) areas.push(
     { kind: 'chart', x: left, y: areaTop, w: right - left, h: whole.h },
     { kind: 'gap', path: 'chart.bottom', x: padding.left, y: box.y + box.h, w: inner, h: inset.bottom, axis: 'y', sign: -1 },
     { kind: 'gap', path: 'chart.left', ...whole, x: padding.left, w: inset.left, sign: 1 },
     { kind: 'gap', path: 'chart.right', ...whole, x: right, w: inset.right, sign: -1 },
   );
+  if (side) areas.push(
+    { kind: 'gap', path: 'side.gap', ...whole, x: aside - side.gap, w: side.gap, sign: -1 },
+    { kind: 'gap', path: 'side.width', ...whole, x: aside, w: side.width, sign: -1 },
+  );
   areas.push(
     { kind: 'padding', path: 'padding.top', x: 0, y: 0, w: W, h: padding.top, axis: 'y', sign: 1 },
     { kind: 'padding', path: 'padding.bottom', x: 0, y: bottom, w: W, h: padding.bottom, axis: 'y', sign: -1 },
-    { kind: 'padding', path: 'padding.left', ...side, x: 0, w: padding.left, sign: 1 },
-    { kind: 'padding', path: 'padding.right', ...side, x: W - padding.right, w: padding.right, sign: -1 },
+    { kind: 'padding', path: 'padding.left', ...tall, x: 0, w: padding.left, sign: 1 },
+    { kind: 'padding', path: 'padding.right', ...tall, x: W - padding.right, w: padding.right, sign: -1 },
     ...inside.map(a => ({ kind: 'inner', ...a, x: box.x + a.x, y: box.y + a.y })),
   );
   return { svg: svg.node(), areas };

@@ -65,6 +65,13 @@ function view(data, from, to, { kde }) {
     subtitle: !trend ? 'Průměrné roční teploty v letech {od}–{do}'
       : !change ? 'Teplota se v letech {od}–{do} téměř nezměnila'
         : `Teplota se v letech {od}–{do} ${change > 0 ? 'zvýšila' : 'změnila'} o {narust-teploty}`,
+    number: change ? `${change > 0 ? '+' : ''}{narust-teploty}` : '{teplota-posledni-rok}', numberColor: 'average',
+    sentence: change ? `O tolik ${change > 0 ? 'vzrostla' : 'se změnila'} průměrná roční teplota ${kde} mezi lety {od} a {do}.` : `Taková byla průměrná teplota ${kde} v roce {do}.`,
+    points: [
+      change && `Podle trendu ${change > 0 ? 'roste teplota' : 'se teplota mění'} o {narust-za-dekadu} za 10 let.`,
+      'V roce {do} byla průměrná teplota {teplota-posledni-rok}.',
+      'Klouzavý průměr vyhlazuje rozdíly mezi jednotlivými roky.',
+    ].filter(Boolean).join('\n'),
     values: [
       { key: 'narust-teploty', label: 'Změna teploty podle trendu', value: trend && `${fmt(change)} °C` },
       { key: 'narust-za-dekadu', label: 'Změna teploty za 10 let podle trendu', value: trend && `${fmt(trend.slope * 10, 2)} °C` },
