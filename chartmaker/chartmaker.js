@@ -83,11 +83,6 @@ const FORM = `
     </fieldset>
   </form>
   <section class="cm-preview">
-    <div class="cm-devbar ui" hidden>
-      <span>Klikněte na text, poznámku nebo šipku. Tažením přes slova vyberete jen část.</span>
-      <label class="cm-check"><input type="checkbox" data-areas> Ukázat rozestupy</label>
-      <button type="button" data-copy>Kopírovat vše</button><button type="button" data-clear>Zrušit úpravy textů a šipek</button>
-    </div>
     <div class="cm-canvas"></div><p class="ui cm-status" role="status">Načítám…</p>
   </section>`;
 
@@ -125,7 +120,7 @@ export async function chartmaker(root, chart) {
   for (const f of ['Roboto', 'Inter']) dv.export.fonts[`${f.toLowerCase()} italic`] = Object.fromEntries([400, 700]
     .map(w => [w, new URL(`../fonts/${f}-Italic-${w}.ttf`, import.meta.url).href]));
 
-  let drawn = null, editor = null;
+  let drawn = null, editor = null, areasShown = false;
   function render() {
     const v = view();
     try {
@@ -145,7 +140,7 @@ export async function chartmaker(root, chart) {
 
   function showAreas() {
     canvas.querySelector('.cm-areas')?.remove();
-    if (!$('[data-areas]').checked) return;
+    if (!areasShown) return;
     const { width, height } = FORMATS[state.format];
     const layer = canvas.appendChild(Object.assign(document.createElement('div'), { className: 'cm-areas ui' }));
     layer.append(...drawn.areas.map(a => {
@@ -236,12 +231,10 @@ export async function chartmaker(root, chart) {
 
   if (dev) {
     document.body.classList.add('cm-dev');
-    $('.cm-devbar').hidden = false;
     const { colors, ...look } = chart.cfg;
     dv.tune('Barvy', colors, render, { fields: Object.fromEntries(Object.entries(chart.colorNames).map(([k, label]) => [k, { label }])) });
     for (const f of Object.values(FORMATS)) dv.tune(`Rozestupy ${f.label}`, f.space, render, { fields: SPACE_FIELDS });
     dv.tune('Graf', look, render);
-    document.querySelector('script[src*="dataviz-tuner.js"]')?.addEventListener('load', sync);
 
     const setStyles = next => { styles = next; localStorage.setItem(STORE, JSON.stringify(styles)); render(); };
     const setMoves = next => { moves = next; localStorage.setItem(MOVES, JSON.stringify(moves)); render(); };
@@ -260,14 +253,22 @@ export async function chartmaker(root, chart) {
         setStyles(styles.filter(p => p.id !== id || (p.format && p.format !== state.format)));
       },
     });
-    $('[data-areas]').onchange = showAreas;
-    $('[data-clear]').onclick = () => { setMoves(chart.moves); setStyles(chart.styles); };
-    $('[data-copy]').onclick = async e => {
+
+    const tools = Object.assign(document.createElement('div'), { className: 'cm-devbar', innerHTML: `
+      <label><input type="checkbox" data-areas> Ukázat rozestupy</label>
+      <div class="dv-tuner__actions"><button type="button" data-copy>Kopírovat vše</button><button type="button" data-clear>Zrušit úpravy textů a šipek</button></div>` });
+    tools.querySelector('[data-areas]').onchange = e => { areasShown = e.target.checked; showAreas(); };
+    tools.querySelector('[data-clear]').onclick = () => { setMoves(chart.moves); setStyles(chart.styles); };
+    tools.querySelector('[data-copy]').onclick = async e => {
       const all = { chart: chart.id, cfg: chart.cfg, spaces: Object.fromEntries(Object.entries(FORMATS).map(([k, f]) => [k, f.space])), styles, moves };
       await navigator.clipboard.writeText(JSON.stringify(all, null, 2));
       e.target.textContent = 'Zkopírováno ✓';
       setTimeout(() => { e.target.textContent = 'Kopírovat vše'; }, 1500);
     };
+    // The sidebar is dataviz's own script, loaded on its own time.
+    const intoSidebar = () => { document.querySelector('.dv-tuner__body').prepend(tools); sync(); };
+    if (dv.tune.panel) intoSidebar();
+    else document.querySelector('script[src*="dataviz-tuner.js"]').addEventListener('load', intoSidebar);
   }
   update();
 }

@@ -97,7 +97,7 @@ export function textEditor(canvas, { colors, change, reset, selected }) {
 
   // On the whole page: a click beside the infographic closes the toolbar, one in the form or the sliders does not.
   document.addEventListener('mousedown', e => {
-    if (bar.contains(e.target) || e.target.closest('.cm-handles, .cm-form, .cm-devbar, .dv-tuner')) return;
+    if (bar.contains(e.target) || e.target.closest('.cm-handles, .cm-form, .dv-tuner')) return;
     const el = e.target.closest('text[data-text]') ?? e.target.closest('[data-dv-annotation]')?.querySelector('text');   // or its arrow
     if (!el) { selection = null; refresh(); return; }
     e.preventDefault();

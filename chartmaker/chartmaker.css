@@ -43,9 +43,9 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 }
 
 /* ?dev=1: spaces shown, texts styled in place */
-.cm-devbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: center; margin-bottom: 16px; font-size: 12px; color: #53616e; }
-.cm-devbar button { font-size: 12px; padding: 5px 8px; }
-.cm-dev .cm-canvas > svg { user-select: none; max-height: calc(100vh - 230px); }
+.cm-devbar { padding-bottom: 12px; }
+.cm-devbar label { display: flex; align-items: center; gap: 6px; }
+.cm-dev .cm-canvas > svg { user-select: none; }
 .cm-dev .cm-canvas .dv-arrow path, .cm-dev .cm-canvas text[data-text] { pointer-events: all !important; cursor: pointer; }
 .dv-tuner__actions [data-a="copy"] { display: none; }   /* "Kopírovat vše" has the texts too */
 .cm-areas, .cm-selection, .cm-handles { position: absolute; inset: 0; pointer-events: none; }
