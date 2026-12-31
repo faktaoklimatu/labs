@@ -158,7 +158,8 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
   path('yearly', measured, d => d.value, CFG.yearly.lineWidth).attr('stroke-opacity', CFG.yearly.lineOpacity);
   if (last.estimate) path('yearly', data.slice(-2), d => d.value, CFG.yearly.lineWidth)
     .attr('stroke-opacity', CFG.yearly.lineOpacity).attr('stroke-linecap', 'butt').attr('stroke-dasharray', '3 3');
-  path('average', smoothed, d => average.get(d.year), CFG.average.lineWidth);
+  // A 5-year average is known two years later.
+  path('average', smoothed, d => average.get(d.year), CFG.average.lineWidth).attr('data-delay', x(2) - x(0));
   g.selectAll('circle').data(data).join('circle').attr('data-part', 'yearly')
     .attr('cx', d => x(d.year)).attr('cy', d => y(d.value)).attr('r', CFG.yearly.dotRadius)
     .attr('fill', d => d.estimate ? theme.color.ui.background : colors.yearly)

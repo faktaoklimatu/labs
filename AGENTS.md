@@ -18,6 +18,7 @@
 - A chart names its colours once, in `cfg.colors`; everything else refers to them by name.
 - Marks carry `data-part`, a name from the chart's `parts`: clicking one opens its colours and `cfg` values.
 - `data-with` names the part a mark appears with in the animation.
+- `data-delay` on a line: how many px it is drawn behind the others, for averages that need the years after.
 - `animation` lists the steps in order: `draw` (lines, left to right), `show` (fade in), `notes` (by `id`), `length` relative to the other steps. Every chart needs it.
 - Optional: `carousel`, the pages of the 3:4 carousel (without it the view is greyed out), and `datasets`, to choose from in Data.
 - Spaces inside the chart are the chart's `spaces`, never numbers in `draw`; `draw` returns them as boxes, so they can be dragged (`space-editor.js`).

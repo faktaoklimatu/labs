@@ -2,6 +2,7 @@
  *
  * steps (chart.animation): [{ length, draw?: [part], show?: [part], notes?: [note id] }], one after another
  *   draw    lines of the part grow from the left, its dots appear as the line reaches them, the rest of it fades in
+ *           A line with data-delay runs that many px behind: an average that has to wait for the years after it
  *   show, notes   fade in
  *   length  relative to the others. A step with nothing in the chart (no trend, notes off) is left out
  *   A part is everything with its data-part, and what comes along with it: data-with
@@ -34,7 +35,7 @@ export function animator(svg, steps) {
   const all = selector => [...svg.querySelectorAll(selector)];
   const ofPart = part => all(`[data-part="${part}"], [data-with="${part}"]`).filter(el => !el.closest('[data-dv-annotation]'));
   const found = steps.map(s => {
-    const drawn = (s.draw ?? []).flatMap(ofPart), lines = drawn.filter(el => el.localName === 'path').map(el => ({ el, points: pointsOf(el.getAttribute('d')) }));
+    const drawn = (s.draw ?? []).flatMap(ofPart), lines = drawn.filter(el => el.localName === 'path').map(el => ({ el, points: pointsOf(el.getAttribute('d')), delay: +el.getAttribute('data-delay') }));
     const dots = drawn.filter(el => el.localName === 'circle').map(el => ({ el, x: +el.getAttribute('cx') }));
     const xs = [...lines.flatMap(l => l.points.map(p => p[0])), ...dots.map(d => d.x)];
     return {
@@ -55,8 +56,8 @@ export function animator(svg, steps) {
         const p = Math.max(0, Math.min(1, (t - s.from) / (s.to - s.from)));
         if (p === 1) continue;
         const x = s.first + (s.last - s.first) * p;
-        s.lines.forEach(({ el, points }) => {
-          const cut = p > 0 && cutLine(points, x);
+        s.lines.forEach(({ el, points, delay }) => {
+          const cut = p > 0 && cutLine(points, x - delay);
           if (cut) el.setAttribute('d', `M${cut.map(q => q.join(',')).join('L')}`); else el.setAttribute('display', 'none');
         });
         s.dots.forEach(d => { if (p === 0 || d.x > x) d.el.setAttribute('display', 'none'); });
