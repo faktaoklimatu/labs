@@ -41,9 +41,11 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-section summary { display: flex; justify-content: space-between; font-weight: 700; list-style: none; cursor: pointer; }
 .cm-section summary::-webkit-details-marker { display: none; }
 .cm-section summary::after { content: "+"; color: #53616e; font-weight: 400; }
-.cm-section[open] summary { margin-bottom: 10px; }
-.cm-section[open] summary::after { content: "−"; }
+.cm-section[open] > summary { margin-bottom: 10px; }
+.cm-section[open] > summary::after { content: "−"; }
 .cm-form .cm-section > * + *:not(summary) { margin-top: 10px; }
+.cm-section .cm-section { padding: 0; border: 0; }
+.cm-section .cm-section summary { font-weight: 400; }
 .cm label { display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .cm .cm-check { flex: none; flex-direction: row; align-items: center; gap: 8px; }
 .cm-row { display: flex; gap: 8px; }
@@ -61,12 +63,11 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-formats button:first-child, .cm-segments button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
 .cm-formats button:last-child, .cm-segments button:last-child { border-radius: 0 4px 4px 0; }
 .cm-formats button, .cm-segments button { flex: 1; }
-.cm-output { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 16px; }
 .cm-size { display: flex; align-items: center; gap: 6px; }
 .cm-form input[type="number"] { width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid #c3ccd6; border-radius: 4px; background: #fff; color: inherit; font-size: 12px; }
 .cm-form input:invalid { border-color: #c8102e; }
 .cm-size input { flex: 1; }
-.cm-output .cm-primary { width: 100%; }
+.cm-form .cm-primary { width: 100%; }
 .cm-download { position: fixed; inset: auto; margin: 0; padding: 8px; border: 1px solid #c3ccd6; border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); color: inherit; }
 .cm-download:popover-open { display: flex; flex-direction: column; gap: 6px; }
 .cm-download > button { display: flex; justify-content: space-between; align-items: baseline; }

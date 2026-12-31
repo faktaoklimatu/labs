@@ -84,32 +84,30 @@ const page = () => `
     </div>
   </header>
   <form class="cm-form ui" autocomplete="off">
-    <div class="cm-output">
+    ${section('Export', `
       <div class="cm-formats" role="group" aria-label="Formát"></div>
       <div class="cm-size" hidden>
         <input type="number" name="width" min="${SIZE_LIMITS.min}" max="${SIZE_LIMITS.max}" aria-label="Šířka v px"> × <input type="number" name="height" min="${SIZE_LIMITS.min}" max="${SIZE_LIMITS.max}" aria-label="Výška v px"> px
       </div>
-      <button type="button" class="cm-primary" data-menu popovertarget="cm-download">Stáhnout</button>
-    </div>
+      <button type="button" class="cm-primary" data-menu popovertarget="cm-download">Stáhnout</button>`)}
+    ${section('Data', `
+      <div class="cm-row"><label>Od <select name="from"></select></label><label>Do <select name="to"></select></label></div>
+      <p class="cm-hint" data-years-note hidden></p>`)}
+    ${section('Obsah', `
+      <label>Nadpis <textarea name="title" rows="2"></textarea></label>
+      <label>Podnadpis <textarea name="subtitle" rows="3"></textarea></label>
+      <p class="cm-hint" data-text-hint hidden></p>
+      <button type="button" class="cm-link" data-reset hidden>Vrátit výchozí texty</button>
+      ${section('Hodnoty do textu', `
+        <div class="cm-values"></div>
+        <p class="cm-hint">Kliknutím hodnotu zkopírujete, pak ji vložte do textu. Při změně období se sama přepočítá.</p>`, false)}
+      <label class="cm-check"><input type="checkbox" name="logo"> Logo</label>
+      <label class="cm-check"><input type="checkbox" name="notes" checked> Poznámky a šipky</label>`)}
     <div id="cm-download" class="cm-download" popover>
       <button type="button" data-download="png">PNG <small data-size></small></button>
       <div class="cm-segments" role="group" aria-label="Rozlišení PNG">${RESOLUTIONS.map(r => `<button type="button" data-resolution="${r}">${r}×</button>`).join('')}</div>
       ${Object.entries({ svg: 'k dalším úpravám', pdf: 'k tisku', csv: 'data grafu' }).map(([type, hint]) => `<button type="button" data-download="${type}">${type.toUpperCase()} <small>${hint}</small></button>`).join('')}
     </div>
-    ${section('Texty', `
-      <label>Nadpis <textarea name="title" rows="2"></textarea></label>
-      <label>Podnadpis <textarea name="subtitle" rows="3"></textarea></label>
-      <p class="cm-hint" data-text-hint hidden></p>
-      <button type="button" class="cm-link" data-reset hidden>Vrátit výchozí texty</button>`)}
-    ${section('Hodnoty do textu', `
-      <div class="cm-values"></div>
-      <p class="cm-hint">Kliknutím hodnotu zkopírujete, pak ji vložte do textu. Při změně období se sama přepočítá.</p>`, false)}
-    ${section('Období', `
-      <div class="cm-row"><label>Od <select name="from"></select></label><label>Do <select name="to"></select></label></div>
-      <p class="cm-hint" data-years-note hidden></p>`)}
-    ${section('Zobrazit', `
-      <label class="cm-check"><input type="checkbox" name="logo"> Logo</label>
-      <label class="cm-check"><input type="checkbox" name="notes" checked> Poznámky a šipky</label>`)}
     <div class="cm-animation">
       <button type="button" class="cm-switch" role="switch" aria-checked="false" data-animate>Animace</button>
       <div class="cm-animation-settings" data-animated hidden>
