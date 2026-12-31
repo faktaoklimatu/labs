@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import chart, { linearTrend, rollingAverage } from './prumerna-rocni-teplota.js';
 
-const [head, ...lines] = readFileSync(new URL('../data/chmi-teplota/teplota-cr.csv', import.meta.url), 'utf8').trim().split('\n').map(l => l.split(','));
+const [head, ...lines] = readFileSync(new URL('../data/chmi-teplota/teplota.csv', import.meta.url), 'utf8').trim().split('\n').map(l => l.split(','));
 const all = lines.map(l => chart.parse(Object.fromEntries(head.map((h, i) => [h, l[i]]))));
-const data = all.filter(d => d.year <= 2025);
+const data = all.filter(d => d.dataset === 'CR' && d.year <= 2025);
+for (const { id } of chart.datasets) assert.equal(all.filter(d => d.dataset === id).length, all.filter(d => d.dataset === 'CR').length);
+assert.equal(new Set(all.map(d => d.dataset)).size, chart.datasets.length);
 const close = (a, b, e) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`);
 
 const trend = linearTrend(data);

@@ -36,6 +36,24 @@ const COLOR_NAMES = {
   grid: 'Mřížka', riseArea: 'Plocha oteplení',
 };
 
+// `uzemi` in the CSV; `kde` for texts.
+const DATASETS = [
+  { id: 'CR', label: 'Česko', kde: 'v ČR' },
+  { id: 'JHC', label: 'Jihočeský kraj', kde: 'v Jihočeském kraji' },
+  { id: 'JHM', label: 'Jihomoravský kraj', kde: 'v Jihomoravském kraji' },
+  { id: 'KVK', label: 'Karlovarský kraj', kde: 'v Karlovarském kraji' },
+  { id: 'VYS', label: 'Kraj Vysočina', kde: 'v Kraji Vysočina' },
+  { id: 'HKK', label: 'Královéhradecký kraj', kde: 'v Královéhradeckém kraji' },
+  { id: 'LBK', label: 'Liberecký kraj', kde: 'v Libereckém kraji' },
+  { id: 'MSK', label: 'Moravskoslezský kraj', kde: 'v Moravskoslezském kraji' },
+  { id: 'OLK', label: 'Olomoucký kraj', kde: 'v Olomouckém kraji' },
+  { id: 'PAK', label: 'Pardubický kraj', kde: 'v Pardubickém kraji' },
+  { id: 'PLK', label: 'Plzeňský kraj', kde: 'v Plzeňském kraji' },
+  { id: 'PHA+STC', label: 'Praha a Středočeský kraj', kde: 'v Praze a Středočeském kraji' },
+  { id: 'ULK', label: 'Ústecký kraj', kde: 'v Ústeckém kraji' },
+  { id: 'ZLK', label: 'Zlínský kraj', kde: 've Zlínském kraji' },
+];
+
 const mean = values => values.reduce((a, b) => a + b, 0) / values.length;
 
 // Centred 5-year average, from whole measured years only.
@@ -60,13 +78,13 @@ export function linearTrend(data) {
 const fmt = (v, decimals = 1) => window.dataviz.format.number(v, decimals);
 const signed = (v, decimals) => (v > 0 ? '+' : '') + fmt(v, decimals);
 
-function view(data, from, to) {
+function view(data, from, to, { kde }) {
   const rows = data.filter(d => d.year >= from && d.year <= to);
   const average = rollingAverage(data), trend = linearTrend(rows), last = rows[rows.length - 1];
   const change = trend && Math.round(trend.change * 10) / 10, whole = rows.filter(d => !d.estimate).pop();
   return {
     data: rows, average, trend, last,
-    title: 'Průměrná roční teplota v ČR',
+    title: `Průměrná roční teplota ${kde}`,
     subtitle: !trend ? 'Průměrné roční teploty v letech {od}–{do}'
       : !change ? 'Teplota se v letech {od}–{do} téměř nezměnila'
         : `Teplota se v letech {od}–{do} ${change > 0 ? 'zvýšila' : 'změnila'} o {narust-teploty}`,
@@ -77,7 +95,7 @@ function view(data, from, to) {
       { key: 'od', label: 'První rok', value: `${from}` },
       { key: 'do', label: 'Poslední celý rok', value: `${whole.year}` },
     ],
-    alt: `Průměrná roční teplota v ČR v letech ${from}–${to}.`,
+    alt: `Průměrná roční teplota ${kde} v letech ${from}–${to}.`,
     yearsNote: [
       last.estimate && `Rok ${last.year} je odhad: chybějící měsíce (${12 - last.months}) nahrazuje normál 1991–2020. Do trendu ani klouzavého průměru se nepočítá.`,
       !trend && `Trend se ukazuje jen pro období s alespoň ${TREND_MIN_YEARS} celými roky.`,
@@ -156,7 +174,7 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
     { ...beside, path: 'inner.notes', x: right + space.bracket + space.note, w: Math.max(0, space.notes - space.bracket - space.note), sign: -1 },
   );
   const px = (left, top) => ({ x: `${left}px`, y: `${top}px` });
-  const left = edge + space.note, list = [], number = size('note-zmena', 28), small = size('note-zmena-popis', 13);
+  const left = edge + space.note, list = [], number = size('note-zmena', 28), small = size('note-zmena-popis', sizes.note ?? 13);
   let lastY = y(last.value);
   if (trend) {
     const top = y(trend.at(trend.to)), middle = (top + y(trend.at(trend.from))) / 2;
@@ -179,16 +197,17 @@ function draw(plot, v, { width, height, theme: base, space, notes, narrow, size,
 export default {
   id: 'prumerna-rocni-teplota-cr',
   source: '../data/chmi-teplota',
-  csv: 'teplota-cr.csv',
+  csv: 'teplota.csv',
+  datasets: DATASETS,
   web: 'faktaoklimatu.cz/teplota-cr',
-  parse: d => ({ year: +d.rok, value: +d.teplota, months: +d.mesicu, estimate: +d.mesicu < 12 }),
+  parse: d => ({ dataset: d.uzemi, year: +d.rok, value: +d.teplota, months: +d.mesicu, estimate: +d.mesicu < 12 }),
   years: data => data.map(d => ({ year: d.year, label: d.estimate ? `${d.year} (odhad)` : `${d.year}` })),
   defaultTo: data => data.filter(d => !d.estimate).pop().year,
   view, legend, draw, cfg: CFG, parts: PARTS, spaces: SPACES, colorNames: COLOR_NAMES,
+  carousel: [{}, { chart: false }],
   animation: [
-    { draw: ['yearly'], length: 5 },
-    { draw: ['average'], length: 2.5 },
-    { draw: ['trend'], length: 1.5 },
+    { draw: ['yearly', 'average'], length: 6 },
+    { show: ['trend'], length: 0.8 },
     { show: ['rise'], notes: ['zmena', 'zmena-popis'], length: 0.8 },
     { notes: ['posledni-rok'], length: 0.8 },
   ],

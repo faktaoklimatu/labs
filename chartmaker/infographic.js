@@ -1,8 +1,9 @@
 /* The whole infographic as one live SVG: title, subtitle, legend, chart, source, logo.
  *
- * drawInfographic(parent, { chart, view, format, texts: { title, subtitle, source }, styles, moves, colorOf, notes, logo }) → { svg, areas }
+ * drawInfographic(parent, { chart, view, format, texts: { title, subtitle, source }, styles, moves, colorOf, notes, logo, page }) → { svg, areas }
  *   logo     the two-line logo as an <svg>, or null for none
- *   format   an entry of FORMATS: size, text sizes, spaces
+ *   format   an entry of FORMATS: size, text sizes, spaces, `line` height when it is not the usual one
+ *   page     of a carousel: { chart: false } leaves out the chart and its legend
  *   areas    the spaces as boxes, see space-editor.js; kind: 'padding' | 'gap' | 'chart' | 'inner'
  * Every text carries data-text, the id its styles refer to.
  */
@@ -13,7 +14,7 @@ const LINE = 1.25, CAP = 0.73;   // line height and cap height, in em
 const LOGO = { height: 30, rise: 6, gap: 24 };   // it stands a little above the title's capitals
 const LEGEND = { gap: 6, item: 18, row: 1.7 };
 
-export function drawInfographic(parent, { chart, view, format, texts, styles, moves, colorOf, notes, logo }) {
+export function drawInfographic(parent, { chart, view, format, texts, styles, moves, colorOf, notes, logo, page = {} }) {
   const dv = window.dataviz;
   const { width: W, height: H, text: sizes, space: { padding, gaps, chart: inset } } = format;
   const size = (id, fallback) => wholeSize(styles, id, fallback);
@@ -67,7 +68,7 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
     const el = element(id, base, padding.left, 'start');
     let y = top;
     rows.forEach((row, i) => {
-      y += (i ? LINE : CAP) * row.size;
+      y += (i ? format.line ?? LINE : CAP) * row.size;
       el.append('tspan').attr('x', padding.left).attr('y', y).text(row.text);
     });
     return y;
@@ -82,7 +83,7 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
 
   // The chart's area: the legend on top, the chart under it.
   const left = padding.left + inset.left, right = W - padding.right - inset.right, areaTop = y;
-  const items = chart.legend(view);
+  const charted = page.chart !== false, items = charted ? chart.legend(view) : [];
   if (items.length) {
     let x = left, row = 0;
     items.forEach(item => {
@@ -128,11 +129,11 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
     w: Math.max(120, right - left), h: Math.max(100, bottom - footHeight - inset.bottom - y),
   };
   const plot = svg.append('g');
-  const inside = chart.draw(plot.node(), view, {
+  const inside = !charted ? [] : chart.draw(plot.node(), view, {
     width: box.w, height: box.h, theme, space: format.space.inner, notes, size, narrow: format.narrow, sizes,
     annotate: (g, list, place) => annotate(g, list, place, moves, theme),
   });
-  plot.selectChild('svg').attr('x', box.x).attr('y', box.y).attr('width', box.w).attr('height', box.h).attr('overflow', 'visible');
+  if (charted) plot.selectChild('svg').attr('x', box.x).attr('y', box.y).attr('width', box.w).attr('height', box.h).attr('overflow', 'visible');
   plot.selectAll('.dv-axis--y text').attr('data-text', 'axis-y');
   plot.selectAll('.dv-axis--x text').attr('data-text', 'axis-x').attr('font-size', size('axis-x', sizes.axis));
   plot.selectAll('.dv-axis text').attr('fill', colors.muted);
@@ -145,11 +146,13 @@ export function drawInfographic(parent, { chart, view, format, texts, styles, mo
     .forEach(family => svg.append('text').attr('font-family', family));
 
   const whole = { y: areaTop, h: box.y + box.h - areaTop, axis: 'x' }, side = { y: padding.top, h: bottom - padding.top, axis: 'x' };
-  areas.push(
+  if (charted) areas.push(
     { kind: 'chart', x: left, y: areaTop, w: right - left, h: whole.h },
     { kind: 'gap', path: 'chart.bottom', x: padding.left, y: box.y + box.h, w: inner, h: inset.bottom, axis: 'y', sign: -1 },
     { kind: 'gap', path: 'chart.left', ...whole, x: padding.left, w: inset.left, sign: 1 },
     { kind: 'gap', path: 'chart.right', ...whole, x: right, w: inset.right, sign: -1 },
+  );
+  areas.push(
     { kind: 'padding', path: 'padding.top', x: 0, y: 0, w: W, h: padding.top, axis: 'y', sign: 1 },
     { kind: 'padding', path: 'padding.bottom', x: 0, y: bottom, w: W, h: padding.bottom, axis: 'y', sign: -1 },
     { kind: 'padding', path: 'padding.left', ...side, x: 0, w: padding.left, sign: 1 },

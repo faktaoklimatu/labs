@@ -8,9 +8,10 @@
  *     id                    also the file name
  *     source                folder of the data source, with zdroj.json in it
  *     csv, parse            the source's clean file and how to read a row
+ *     datasets              optional: [{ id, label, … }] to choose from, the first one is the default; rows carry its id as `dataset`
  *     years(data)           [{ year, label }] to choose from
  *     defaultTo(data)       the last year shown at first
- *     view(data, from, to)  → { title, subtitle, values, alt, rows (for the CSV), … } everything that depends on the years.
+ *     view(data, from, to, dataset)  → { title, subtitle, values, alt, rows (for the CSV), … } everything that depends on the years.
  *                           title and subtitle may hold values, see values.js
  *     legend(view)          → [{ id, label, color, mark, part }], marks of dataviz.legend.mark
  *     draw(plot, view, { width, height, theme, space, notes, narrow, size, sizes, annotate }) → areas
@@ -23,6 +24,7 @@
  *     parts                 { name: { label, colors, fields: { key of cfg[name]: label } } } what can be picked in the chart
  *     spaces                { key: { label, own, [format] } } spaces inside the chart, px: own, or the format's
  *     animation             steps in which the chart appears, see animation.js
+ *     carousel              optional: pages of the 3:4 carousel, [{ chart: false }] for one without the chart
  *     styles                styles of single texts, see text-styles.js
  *     moves                 { format: { note id: move } }, see note-mover.js
  *   }
@@ -33,7 +35,7 @@ import { openEdits } from './edits.js';
 import { drawInfographic } from './infographic.js';
 import { noteMover } from './note-mover.js';
 import { SPACES, editPanel } from './panel.js';
-import { isOpen, rememberSections } from './sections.js';
+import { isFull, isOpen, rememberSections } from './sections.js';
 import { spaceEditor } from './space-editor.js';
 import { textEditor } from './text-editor.js';
 import { addPatch, forFormat } from './text-styles.js';
@@ -58,13 +60,16 @@ export const FORMATS = {
   a4:     { label: 'A4', hint: 'tisk', width: 842, height: 595.3, scale: 3508 / 842, logo: true, foot: 'full', narrow: false, pdf: [841.89, 595.28],
     text: { title: 26, subtitle: 16, legend: 12, axis: 12, source: 10, licence: 7 },
     space: { padding: { top: 33, bottom: 24, left: 37, right: 37 }, gaps: { title: 28, subtitle: 47 }, chart: { legend: 12, bottom: 50, left: 0, right: 0 } } },
-  social: { label: '3:4', hint: 'sociální sítě', width: 540, height: 720, scale: 2, logo: true, foot: 'short', narrow: true, pdf: [540, 720],
-    text: { title: 27, subtitle: 17, legend: 13, axis: 13, source: 12 },
-    space: { padding: { top: 28, bottom: 24, left: 24, right: 24 }, gaps: { title: 18, subtitle: 20 }, chart: { legend: 24, bottom: 20, left: 0, right: 0 } } },
+  // Text sizes, margins and gaps of the FoK Instagram template in Canva (1080 px wide, here halved).
+  social: { label: '3:4', hint: 'sociální sítě', width: 540, height: 720, scale: 2, logo: true, foot: 'short', narrow: true, pdf: [540, 720], line: 1.11,
+    text: { title: 31.5, subtitle: 18.5, legend: 12, axis: 12, source: 8, note: 14 },
+    space: { padding: { top: 43, bottom: 20, left: 45, right: 45 }, gaps: { title: 26, subtitle: 49 }, chart: { legend: 24, bottom: 20, left: 0, right: 0 } } },
 };
 // Any size, laid out as the format of the nearer shape; its px come from custom-size.js.
 FORMATS.custom = { ...structuredClone(FORMATS.slide), label: 'Vlastní', hint: 'vlastní rozměr', logo: true };
 FORMATS.customTall = { ...structuredClone(FORMATS.social), like: 'social' };
+const CAROUSEL = { label: 'Karusel', hint: 'sociální sítě, víc stran 3:4' };   // pages in the 3:4 format, with its edits
+const VIEWS = ['slide', 'a4', 'social', 'carousel', 'custom'];
 const isCustom = format => format.startsWith('custom');
 
 const scripts = {};
@@ -74,8 +79,9 @@ const loadScript = src => scripts[src] ??= new Promise((resolve, reject) => {
   }));
 });
 
-const section = (title, content, open) => `<details class="cm-section" data-section="${title}"${isOpen(title, open) ? ' open' : ''}><summary>${title}</summary>${content}</details>`;
-const page = () => `
+const section = (title, content, more) => `<details class="cm-section${isFull(title) ? ' cm-section--full' : ''}" data-section="${title}"${isOpen(title) ? ' open' : ''}><summary>${title}</summary>${content}
+  ${more ? `<div class="cm-more">${more}</div><button type="button" class="cm-link" data-more aria-expanded="${isFull(title)}">${isFull(title) ? 'Méně' : 'Více'}</button>` : ''}</details>`;
+const page = chart => `
   <header class="cm-bar ui">
     <div class="cm-name"><a href="../">Labs</a><h1></h1></div>
     <div class="cm-actions">
@@ -84,25 +90,27 @@ const page = () => `
     </div>
   </header>
   <form class="cm-form ui" autocomplete="off">
-    ${section('Export', `
+    ${section('Zobrazení', `
       <div class="cm-formats" role="group" aria-label="Formát"></div>
       <div class="cm-size" hidden>
         <input type="number" name="width" min="${SIZE_LIMITS.min}" max="${SIZE_LIMITS.max}" aria-label="Šířka v px"> × <input type="number" name="height" min="${SIZE_LIMITS.min}" max="${SIZE_LIMITS.max}" aria-label="Výška v px"> px
       </div>
-      <button type="button" class="cm-primary" data-menu popovertarget="cm-download">Stáhnout</button>`)}
+      <button type="button" class="cm-primary" data-menu popovertarget="cm-download">Stáhnout</button>`, `
+      <p class="cm-hint" data-view-note></p>`)}
     ${section('Data', `
       <div class="cm-row"><label>Od <select name="from"></select></label><label>Do <select name="to"></select></label></div>
-      <p class="cm-hint" data-years-note hidden></p>`)}
+      <p class="cm-hint" data-years-note hidden></p>`, chart.datasets && `
+      <label>Datová sada <select name="dataset"></select></label>`)}
     ${section('Obsah', `
       <label>Nadpis <textarea name="title" rows="2"></textarea></label>
       <label>Podnadpis <textarea name="subtitle" rows="3"></textarea></label>
       <p class="cm-hint" data-text-hint hidden></p>
       <button type="button" class="cm-link" data-reset hidden>Vrátit výchozí texty</button>
-      ${section('Hodnoty do textu', `
-        <div class="cm-values"></div>
-        <p class="cm-hint">Kliknutím hodnotu zkopírujete, pak ji vložte do textu. Při změně období se sama přepočítá.</p>`, false)}
       <label class="cm-check"><input type="checkbox" name="logo"> Logo</label>
-      <label class="cm-check"><input type="checkbox" name="notes" checked> Poznámky a šipky</label>`)}
+      <label class="cm-check"><input type="checkbox" name="notes" checked> Poznámky a šipky</label>`, `
+      <h3>Hodnoty do textu</h3>
+      <div class="cm-values"></div>
+      <p class="cm-hint">Kliknutím hodnotu zkopírujete, pak ji vložte do textu. Při změně období se sama přepočítá.</p>`)}
     <div id="cm-download" class="cm-download" popover>
       <button type="button" data-download="png">PNG <small data-size></small></button>
       <div class="cm-segments" role="group" aria-label="Rozlišení PNG">${RESOLUTIONS.map(r => `<button type="button" data-resolution="${r}">${r}×</button>`).join('')}</div>
@@ -121,7 +129,8 @@ const page = () => `
   <section class="cm-preview">
     <div class="cm-stage"><div class="cm-canvas"></div></div>
     <div class="cm-player ui" data-animated hidden><button type="button" data-play></button><input type="range" min="0" max="1" step="any" aria-label="Místo v animaci"><span data-time></span></div>
-    <div class="cm-zoom ui">Zobrazení: <button type="button" data-zoom="-1" aria-label="Oddálit">−</button><span data-zoom-now></span><button type="button" data-zoom="1" aria-label="Přiblížit">+</button><button type="button" data-zoom="0">přizpůsobit</button></div>
+    <div class="cm-pages ui" hidden><button type="button" data-page="-1" aria-label="Předchozí strana">←</button><span></span><button type="button" data-page="1" aria-label="Další strana">→</button></div>
+    <div class="cm-zoom ui">Lupa: <button type="button" data-zoom="-1" aria-label="Oddálit">−</button><span data-zoom-now></span><button type="button" data-zoom="1" aria-label="Přiblížit">+</button><button type="button" data-zoom="0">přizpůsobit</button></div>
     <p class="ui cm-status" role="status">Načítám…</p>
   </section>
   <aside class="cm-panel ui" aria-label="Pokročilé úpravy" hidden></aside>`;
@@ -129,15 +138,15 @@ const page = () => `
 export async function chartmaker(root, chart, { name }) {
   const dv = window.dataviz;
   root.classList.add('cm');
-  root.innerHTML = page();
+  root.innerHTML = page(chart);
   rememberSections(root);
   const $ = s => root.querySelector(s);
   $('h1').textContent = name;
   const form = $('form'), field = form.elements, canvas = $('.cm-canvas'), stage = $('.cm-stage'), status = $('.cm-status');
 
-  let source, data, logo;
+  let source, all, data, logo;
   try {
-    [source, data, logo] = await Promise.all([
+    [source, all, logo] = await Promise.all([
       d3.json(`${chart.source}/zdroj.json`), d3.csv(`${chart.source}/${chart.csv}`, chart.parse),
       d3.svg(new URL('logo.svg', import.meta.url).href), document.fonts.load('300 16px Roboto', 'aě'),
       ...['Roboto', 'Inter', '"Roboto Italic"', '"Inter Italic"'].flatMap(f => [`400 16px ${f}`, `700 16px ${f}`]).map(f => document.fonts.load(f, 'aě')),
@@ -147,10 +156,17 @@ export async function chartmaker(root, chart, { name }) {
     throw e;
   }
 
-  const years = chart.years(data);
-  const state = { format: 'slide', from: years[0].year, to: chart.defaultTo(data), title: null, subtitle: null, notes: true, logo: {}, resolution: 1, animated: false, size: [1080, 1080], duration: 8, hold: 3 };
+  let dataset, years;
+  function useDataset(id) {
+    dataset = chart.datasets?.find(d => d.id === id);
+    data = dataset ? all.filter(d => d.dataset === id) : all;
+    years = chart.years(data);
+  }
+  useDataset(chart.datasets?.[0].id);
+  const state = { format: 'slide', carousel: false, page: 0, from: years[0].year, to: chart.defaultTo(data), title: null, subtitle: null, notes: true, logo: {}, resolution: 1, animated: false, size: [1080, 1080], duration: 8, hold: 3 };
   const showsLogo = () => state.logo[state.format] ?? FORMATS[state.format].logo;
-  const view = () => chart.view(data, state.from, state.to);
+  const view = () => chart.view(data, state.from, state.to, dataset);
+  const viewNow = () => (isCustom(state.format) ? 'custom' : state.carousel ? 'carousel' : state.format);
   const colorOf = c => chart.cfg.colors[c] ?? c;
 
   for (const [key, f] of Object.entries(FORMATS)) f.space.inner = Object.fromEntries(Object.entries(chart.spaces).map(([k, s]) => [k, s[f.like ?? key] ?? s.own]));
@@ -168,7 +184,7 @@ export async function chartmaker(root, chart, { name }) {
     try {
       drawn?.svg.remove();
       drawn = drawInfographic(canvas, {
-        chart, view: { ...v, alt: `${v.alt} ${text('subtitle', v)}` }, format: FORMATS[state.format], notes: state.notes, logo: showsLogo() ? logo.documentElement : null,
+        chart, view: { ...v, alt: `${v.alt} ${text('subtitle', v)}` }, format: FORMATS[state.format], notes: state.notes, page: state.carousel ? chart.carousel[state.page] : {}, logo: showsLogo() ? logo.documentElement : null,
         colorOf, styles: forFormat(edits.styles, state.format), moves: edits.moves[state.format] ?? {},
         texts: { title: text('title', v), subtitle: text('subtitle', v), source: source.nazev },
       });
@@ -256,19 +272,32 @@ export async function chartmaker(root, chart, { name }) {
     });
   }
 
+  // Of a carousel every page, one after another, as the preview shows them.
+  async function eachPage(make) {
+    if (!state.carousel) return [await make()];
+    const shown = state.page, made = [];
+    try {
+      for (state.page = 0; state.page < chart.carousel.length; state.page++) { render(); made.push(await make()); }
+    } finally { state.page = shown; render(); }
+    return made;
+  }
+
   async function pdf() {
     const [width, height] = FORMATS[state.format].pdf, title = text('title', view());
-    const [svg] = await Promise.all([image('svg').then(b => b.text()), loadScript(JSPDF).then(() => loadScript(SVG2PDF))]);
-    const doc = new window.jspdf.jsPDF({ unit: 'pt', format: [width, height], orientation: width > height ? 'landscape' : 'portrait', compress: true });
+    const [svgs] = await Promise.all([eachPage(() => image('svg').then(b => b.text())), loadScript(JSPDF).then(() => loadScript(SVG2PDF))]);
+    const orientation = width > height ? 'landscape' : 'portrait';
+    const doc = new window.jspdf.jsPDF({ unit: 'pt', format: [width, height], orientation, compress: true });
     doc.setProperties({ title, author: 'Fakta o klimatu' });
-    const el = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
-    await window.svg2pdf.svg2pdf(el, doc, { width, height });
-    return doc.output('blob');
+    for (const [i, svg] of svgs.entries()) {
+      if (i) doc.addPage([width, height], orientation);
+      await window.svg2pdf.svg2pdf(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, doc, { width, height });
+    }
+    return [doc.output('blob')];
   }
 
   const files = {
-    png: () => image('png'), svg: () => image('svg'), pdf,
-    csv: () => new Blob(['\ufeff' + d3.csvFormat(view().rows)], { type: 'text/csv;charset=utf-8' }),
+    png: () => eachPage(() => image('png')), svg: () => eachPage(() => image('svg')), pdf,
+    csv: () => [new Blob(['\ufeff' + d3.csvFormat(view().rows)], { type: 'text/csv;charset=utf-8' })],
   };
 
   const tooLarge = times => { const f = FORMATS[state.format]; return f.width * f.height * (f.scale * times) ** 2 > MAX_AREA; };
@@ -280,7 +309,15 @@ export async function chartmaker(root, chart, { name }) {
     $('[data-size]').textContent = `${px(f.width)} × ${px(f.height)} px`;
     root.querySelectorAll('[data-resolution]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.resolution === state.resolution));
     root.querySelectorAll('[data-resolution]').forEach(b => { b.disabled = tooLarge(+b.dataset.resolution); });
-    root.querySelectorAll('[data-format]').forEach(b => b.setAttribute('aria-pressed', b.dataset.format === state.format || (isCustom(b.dataset.format) && isCustom(state.format))));
+    root.querySelectorAll('[data-format]').forEach(b => b.setAttribute('aria-pressed', b.dataset.format === viewNow()));
+    const chosen = FORMATS[viewNow()] ?? CAROUSEL;
+    $('[data-view-note]').textContent = `${chosen.label}: ${chosen.hint}, ${px(f.width)} × ${px(f.height)} px`;
+    $('.cm-pages').hidden = !state.carousel;
+    root.classList.toggle('cm--carousel', state.carousel);
+    if (state.carousel) {
+      $('.cm-pages span').textContent = `${state.page + 1} / ${chart.carousel.length}`;
+      root.querySelectorAll('[data-page]').forEach(b => { b.disabled = !chart.carousel[state.page + +b.dataset.page]; });
+    }
     $('[data-animate]').setAttribute('aria-checked', state.animated);
     root.querySelectorAll('[data-animated]').forEach(el => { el.hidden = !state.animated; });
     root.classList.toggle('cm--animation', state.animated);
@@ -310,12 +347,19 @@ export async function chartmaker(root, chart, { name }) {
   }
   const update = () => { sync(); render(); };
 
-  $('.cm-formats').append(...Object.entries(FORMATS).filter(([key]) => key !== 'customTall').map(([key, f]) => {
-    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: f.label, title: f.hint });
+  $('.cm-formats').append(...VIEWS.map(key => {
+    const { label, hint } = FORMATS[key] ?? CAROUSEL, missing = key === 'carousel' && !chart.carousel;
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label, title: missing ? 'Tento graf karusel nemá' : hint, disabled: missing });
     b.dataset.format = key;
-    b.onclick = () => { if (isCustom(key)) resize(); else state.format = key; update(); };
+    b.onclick = () => {
+      state.carousel = key === 'carousel';
+      state.page = 0;
+      if (key === 'custom') resize(); else state.format = state.carousel ? 'social' : key;
+      update();
+    };
     return b;
   }));
+  root.querySelectorAll('[data-page]').forEach(b => b.onclick = () => { state.page += +b.dataset.page; update(); });
   function resize() {
     const { key, ...px } = customSize(...state.size);
     state.format = key;
@@ -355,6 +399,15 @@ export async function chartmaker(root, chart, { name }) {
     clearTimeout(typing);
     typing = setTimeout(update, 200);
   };
+  if (chart.datasets) {
+    field.dataset.append(...chart.datasets.map(d => new Option(d.label, d.id)));
+    field.dataset.onchange = () => {
+      useDataset(field.dataset.value);
+      state.from = Math.max(state.from, years[0].year);
+      state.to = Math.min(state.to, years.at(-1).year);
+      update();
+    };
+  }
   for (const k of ['from', 'to']) field[k].onchange = () => { state[k] = +field[k].value; update(); };
   field.notes.onchange = () => { state.notes = field.notes.checked; update(); };
   field.logo.onchange = () => { state.logo[state.format] = field.logo.checked; update(); };
@@ -370,15 +423,17 @@ export async function chartmaker(root, chart, { name }) {
   form.onsubmit = e => e.preventDefault();
 
   function save(blob, type, ...details) {
-    const href = URL.createObjectURL(blob), format = isCustom(state.format) ? state.size.join('x') : state.format;
-    Object.assign(document.createElement('a'), { href, download: `${[chart.id, `${state.from}-${state.to}`, type !== 'csv' && format, ...details].filter(Boolean).join('-')}.${type}` }).click();
+    const href = URL.createObjectURL(blob), format = isCustom(state.format) ? state.size.join('x') : state.carousel ? 'karusel' : state.format;
+    const area = dataset && dataset !== chart.datasets[0] && dataset.id.toLowerCase().replace(/\W+/g, '-');
+    Object.assign(document.createElement('a'), { href, download: `${[chart.id, area, `${state.from}-${state.to}`, type !== 'csv' && format, ...details].filter(Boolean).join('-')}.${type}` }).click();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
   root.querySelectorAll('[data-download]').forEach(b => b.onclick = async () => {
     const type = b.dataset.download;
     b.disabled = true;
     try {
-      save(await files[type](), type, type === 'png' && state.resolution > 1 && `${state.resolution}x`);
+      const made = await files[type]();
+      made.forEach((blob, i) => save(blob, type, made.length > 1 && `strana-${i + 1}`, type === 'png' && state.resolution > 1 && `${state.resolution}x`));
       $('.cm-download').hidePopover();
     } catch (e) {
       status.textContent = 'Stažení se nepovedlo.';

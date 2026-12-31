@@ -44,8 +44,9 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-section[open] > summary { margin-bottom: 10px; }
 .cm-section[open] > summary::after { content: "−"; }
 .cm-form .cm-section > * + *:not(summary) { margin-top: 10px; }
-.cm-section .cm-section { padding: 0; border: 0; }
-.cm-section .cm-section summary { font-weight: 400; }
+.cm-section:not(.cm-section--full) > .cm-more { display: none; }
+.cm-more > * + * { margin-top: 6px; }
+.cm-more h3 { margin: 0; font-size: 12px; font-weight: 400; }
 .cm label { display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .cm .cm-check { flex: none; flex-direction: row; align-items: center; gap: 8px; }
 .cm-row { display: flex; gap: 8px; }
@@ -62,7 +63,8 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-formats button, .cm-segments button { border-radius: 0; margin-left: -1px; }
 .cm-formats button:first-child, .cm-segments button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
 .cm-formats button:last-child, .cm-segments button:last-child { border-radius: 0 4px 4px 0; }
-.cm-formats button, .cm-segments button { flex: 1; }
+.cm-segments button { flex: 1; }
+.cm .cm-formats button { flex: auto; padding: 6px 4px; }
 .cm-size { display: flex; align-items: center; gap: 6px; }
 .cm-form input[type="number"] { width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid #c3ccd6; border-radius: 4px; background: #fff; color: inherit; font-size: 12px; }
 .cm-form input:invalid { border-color: #c8102e; }
@@ -88,6 +90,8 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 
 /* The infographic */
 .cm--animation { --around: 175px; }
+.cm--carousel { --around: 170px; }
+.cm--animation.cm--carousel { --around: 215px; }
 .cm-canvas { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
 .cm-canvas > svg { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100vh - var(--around, 130px)); background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .12); }
 /* dataviz draws them unsmoothed: Firefox then drops a line thinner than one px of the screen */
@@ -97,7 +101,8 @@ body { margin: 0; background: #f4f6f9; color: #3a3a45; font: 14px/1.5 Roboto, sy
 .cm-stage--zoomed .cm-canvas > svg { width: 100%; max-width: none; max-height: none; box-shadow: none; }
 .cm-zoom, .cm-status { margin-left: var(--chart-left, 0); text-align: left; }
 .cm-zoom, .cm-status { width: fit-content; }
-.cm-zoom, .cm-status, .cm-player { background: #f4f6f9; }   /* no dots behind small texts */
+.cm-pages { display: flex; justify-content: center; align-items: center; gap: 8px; width: fit-content; margin: 10px 0 0 calc(var(--chart-left, 0px) + var(--chart-width, 0px) / 2); transform: translateX(-50%); font-size: 11px; }
+.cm-zoom, .cm-status, .cm-player, .cm-pages { background: #f4f6f9; }   /* no dots behind small texts */
 .cm-zoom { margin-top: 10px; color: #53616e; font-size: 11px; }
 .cm .cm-zoom button { padding: 2px 6px; border: 0; background: none; color: #0050ae; font-size: 11px; }
 .cm .cm-zoom button:hover { text-decoration: underline; }
