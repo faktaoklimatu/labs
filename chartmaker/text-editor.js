@@ -94,7 +94,7 @@ export function textEditor(canvas, { colors, change, reset, selected }) {
     // A zoomed infographic scrolls in its parent: the toolbar stays in the part that shows.
     const view = canvas.parentNode.getBoundingClientRect(), at = canvas.getBoundingClientRect();
     const minX = Math.max(0, view.left - at.left), maxX = Math.min(canvas.clientWidth, view.right - at.left) - bar.offsetWidth;
-    const roof = canvas.parentNode.scrollHeight > canvas.parentNode.clientHeight ? view.top : 0;
+    const roof = getComputedStyle(canvas.parentNode).overflowY === 'visible' ? 0 : view.top;
     bar.style.left = `${Math.max(minX, Math.min(left, maxX))}px`;
     bar.style.top = `${top - bar.offsetHeight - 8 + at.top > roof ? top - bar.offsetHeight - 8 : low + 8}px`;
   }
